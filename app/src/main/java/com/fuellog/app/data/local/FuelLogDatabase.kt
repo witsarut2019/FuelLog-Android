@@ -1,0 +1,70 @@
+package com.fuellog.app.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.fuellog.app.data.model.ExpenseEntry
+import com.fuellog.app.data.model.FuelEntry
+import com.fuellog.app.data.model.ReminderEntry
+import com.fuellog.app.data.model.Vehicle
+
+@Database(
+    entities = [Vehicle::class, FuelEntry::class, ExpenseEntry::class, ReminderEntry::class],
+    version = 2,
+    exportSchema = false
+)
+@TypeConverters(Converters::class)
+abstract class FuelLogDatabase : RoomDatabase() {
+    abstract fun vehicleDao(): VehicleDao
+    abstract fun fuelEntryDao(): FuelEntryDao
+    abstract fun expenseEntryDao(): ExpenseEntryDao
+    abstract fun reminderDao(): ReminderDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: FuelLogDatabase? = null
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `reminders` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `vehicleId` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `dueDateMillis` INTEGER,
+                        `dueOdometerKm` REAL,
+                        `repeatMonths` INTEGER,
+                        `repeatKm` REAL,
+                        `isCompleted` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_reminders_vehicleId_isCompleted` ON `reminders` (`vehicleId`, `isCompleted`)"
+                )
+            }
+        }
+
+        fun getInstance(context: Context): FuelLogDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    FuelLogDatabase::class.java,
+                    "fuellog.db"
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+    }
+}
