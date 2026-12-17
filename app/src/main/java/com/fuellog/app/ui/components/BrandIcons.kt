@@ -227,59 +227,82 @@ fun FuelStationBadge(
 }
 
 /**
- * Custom EasyPass emblem badge (EXAT blue + golden expressway signal arc + bold "Easy / PASS" styling).
+ * Authentic Thai Easy Pass (EXAT) badge:
+ * Crisp white rounded card with iconic EXAT Blue (#0066B3) & Orange (#F37021) curved swoosh
+ * and bold italic "Easy" (blue) + "Pass" (orange) wordmark.
  */
 @Composable
 fun EasyPassLogoBadge(size: Dp = 44.dp) {
+    val exatBlue = Color(0xFF0066B3)
+    val exatOrange = Color(0xFFF37021)
+    val isCompact = size <= 28.dp
+
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF003DA5), Color(0xFF1D6CE0))
-                )
+            .clip(RoundedCornerShape(if (isCompact) 7.dp else 12.dp))
+            .background(Color.White)
+            .border(
+                width = 1.dp,
+                color = exatBlue.copy(alpha = 0.28f),
+                shape = RoundedCornerShape(if (isCompact) 7.dp else 12.dp)
             ),
         contentAlignment = Alignment.Center
     ) {
+        // Iconic Blue + Orange curved expressway swoosh accent
         Canvas(modifier = Modifier.size(size)) {
-            val arcW = this.size.width * 0.55f
-            val arcH = this.size.height * 0.35f
+            val w = this.size.width
+            val h = this.size.height
+
+            // Top-left to top-right vibrant orange dynamic swoosh
             drawArc(
-                color = Color(0xFFFACC15),
-                startAngle = 210f,
-                sweepAngle = 120f,
+                color = exatOrange,
+                startAngle = 205f,
+                sweepAngle = 115f,
                 useCenter = false,
-                topLeft = Offset((this.size.width - arcW) / 2f, this.size.height * 0.08f),
-                size = Size(arcW, arcH),
-                style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+                topLeft = Offset(w * 0.12f, h * 0.08f),
+                size = Size(w * 0.76f, h * 0.42f),
+                style = Stroke(width = if (isCompact) 2.6f else 3.8f, cap = StrokeCap.Round)
             )
+            // Bottom accent blue swoosh curve
             drawArc(
-                color = Color(0xFFFDE047).copy(alpha = 0.7f),
-                startAngle = 220f,
-                sweepAngle = 100f,
+                color = exatBlue,
+                startAngle = 22f,
+                sweepAngle = 125f,
                 useCenter = false,
-                topLeft = Offset((this.size.width - arcW * 0.65f) / 2f, this.size.height * 0.16f),
-                size = Size(arcW * 0.65f, arcH * 0.65f),
-                style = Stroke(width = 2.4f, cap = StrokeCap.Round)
+                topLeft = Offset(w * 0.14f, h * 0.56f),
+                size = Size(w * 0.72f, h * 0.34f),
+                style = Stroke(width = if (isCompact) 2.2f else 3.2f, cap = StrokeCap.Round)
             )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+
+        if (isCompact) {
             Text(
-                text = "Easy",
-                color = Color(0xFFFACC15),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold,
-                lineHeight = 10.sp
-            )
-            Text(
-                text = "PASS",
-                color = Color.White,
+                text = "EP",
+                color = exatBlue,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.6.sp,
-                lineHeight = 9.sp
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
             )
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Easy",
+                    color = exatBlue,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    lineHeight = 11.sp
+                )
+                Text(
+                    text = "Pass",
+                    color = exatOrange,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    lineHeight = 10.sp
+                )
+            }
         }
     }
 }
