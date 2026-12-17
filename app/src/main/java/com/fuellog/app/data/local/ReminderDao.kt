@@ -20,6 +20,9 @@ interface ReminderDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(reminder: ReminderEntry): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(reminders: List<ReminderEntry>)
+
     @Update
     suspend fun update(reminder: ReminderEntry)
 

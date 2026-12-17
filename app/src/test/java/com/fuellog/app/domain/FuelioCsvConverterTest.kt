@@ -138,6 +138,8 @@ class FuelioCsvConverterTest {
         val imported = FuelioCsvConverter.importFromCsv(realFuelioSample)
 
         assertEquals("My Car Mazda2", imported.vehicle.name)
+        assertEquals("mazda", imported.vehicle.brand)
+        assertEquals("mazda_2", imported.vehicle.modelKey)
         assertEquals(35.0, imported.vehicle.tankCapacityLiters!!, 0.01)
         assertEquals(FuelType.GASOHOL_95, imported.vehicle.fuelType)
 
@@ -164,5 +166,15 @@ class FuelioCsvConverterTest {
 
         val wash = imported.expenseEntries[3]
         assertEquals(ExpenseCategory.CAR_WASH, wash.category)
+    }
+
+    @Test
+    fun `sanitizeCsvCell neutralizes spreadsheet formula injection without corrupting numbers or headers`() {
+        assertEquals("'=CMD|' /C calc'!A0", FuelioCsvConverter.sanitizeCsvCell("=CMD|' /C calc'!A0"))
+        assertEquals("'@SUM(A1:A5)", FuelioCsvConverter.sanitizeCsvCell("@SUM(A1:A5)"))
+        assertEquals("'+HYPERLINK(\"http://evil\")", FuelioCsvConverter.sanitizeCsvCell("+HYPERLINK(\"http://evil\")"))
+        assertEquals("## Vehicle", FuelioCsvConverter.sanitizeCsvCell("## Vehicle"))
+        assertEquals("151780.0", FuelioCsvConverter.sanitizeCsvCell("151780.0"))
+        assertEquals("-42.5", FuelioCsvConverter.sanitizeCsvCell("-42.5"))
     }
 }

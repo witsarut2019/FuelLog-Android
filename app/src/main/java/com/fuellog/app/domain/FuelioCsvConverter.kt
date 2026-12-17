@@ -5,8 +5,11 @@ import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.FuelEntry
 import com.fuellog.app.data.model.FuelType
 import com.fuellog.app.data.model.Vehicle
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
@@ -23,19 +26,29 @@ data class ImportedVehicleData(
  * ## CostCategories (6 columns)
  * ## Costs (18 columns)
  *
- * Uses header-name lookup on import so it stays compatible across Fuelio versions.
+ * Uses header-name lookup on import and immutable java.time formatters (thread-safe).
  */
 object FuelioCsvConverter {
 
-    private val exportDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-    private val parseFormats = listOf(
-        "yyyy-MM-dd HH:mm",
-        "yyyy-MM-dd HH:mm:ss",
-        "yyyy-MM-dd",
-        "dd/MM/yyyy HH:mm",
-        "dd/MM/yyyy",
-        "MM/dd/yyyy"
+    private val exportDateFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
+
+    private val dateTimeFormatters: List<DateTimeFormatter> = listOf(
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US),
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US),
+        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.US)
     )
+
+    private val dateOnlyFormatters: List<DateTimeFormatter> = listOf(
+        DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US),
+        DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.US),
+        DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.US)
+    )
+
+    private fun formatTimestamp(epochMillis: Long): String =
+        Instant.ofEpochMilli(epochMillis)
+            .atZone(ZoneId.systemDefault())
+            .format(exportDateFormatter)
 
     fun exportVehicleToCsv(
         vehicle: Vehicle,
@@ -98,7 +111,7 @@ object FuelioCsvConverter {
             val e = computed.entry
             sb.appendLine(
                 csvRow(
-                    exportDateFormat.format(Date(e.timestamp)),
+                    formatTimestamp(e.timestamp),
                     formatNum(e.odometerKm, 1),
                     formatNum(e.liters, 3),
                     if (e.isFullTank) "1" else "0",
@@ -157,7 +170,7 @@ object FuelioCsvConverter {
             sb.appendLine(
                 csvRow(
                     exp.title,
-                    exportDateFormat.format(Date(exp.timestamp)),
+                    formatTimestamp(exp.timestamp),
                     exp.odometerKm?.let { formatNum(it, 0) } ?: "0",
                     toFuelioCostTypeId(exp.category).toString(),
                     combinedNotes,
@@ -469,21 +482,40 @@ object FuelioCsvConverter {
     }
 
     private fun parseDate(text: String): Long {
-        if (text.isBlank()) return System.currentTimeMillis()
-        for (pattern in parseFormats) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+
+        for (formatter in dateTimeFormatters) {
             runCatching {
-                val sdf = SimpleDateFormat(pattern, Locale.US)
-                sdf.isLenient = false
-                sdf.parse(text)?.time
+                LocalDateTime.parse(trimmed, formatter).atZone(zone).toInstant().toEpochMilli()
+            }.getOrNull()?.let { return it }
+        }
+        for (formatter in dateOnlyFormatters) {
+            runCatching {
+                LocalDate.parse(trimmed, formatter).atStartOfDay(zone).toInstant().toEpochMilli()
             }.getOrNull()?.let { return it }
         }
         return System.currentTimeMillis()
     }
 
+    /**
+     * Neutralizes spreadsheet formula injection (=, +, -, @) on non-numeric text fields
+     * while preserving valid numbers and Fuelio section headers (## ...).
+     */
+    internal fun sanitizeCsvCell(value: String): String {
+        val cleaned = value.replace("\n", " ").replace("\r", "")
+        if (cleaned.isEmpty() || cleaned.startsWith("##")) return cleaned
+        val first = cleaned.first()
+        val isFormulaTrigger = first == '=' || first == '@' || first == '\t' ||
+            ((first == '+' || first == '-') && cleaned.toDoubleOrNull() == null)
+        return if (isFormulaTrigger) "'$cleaned" else cleaned
+    }
+
     private fun csvRow(vararg values: String): String =
         values.joinToString(",") { value ->
-            val escaped = value.replace("\"", "\"\"").replace("\n", " ").replace("\r", "")
-            "\"$escaped\""
+            val safe = sanitizeCsvCell(value).replace("\"", "\"\"")
+            "\"$safe\""
         }
 
     private fun formatNum(value: Double, decimals: Int = 2): String =

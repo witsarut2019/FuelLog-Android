@@ -10,6 +10,7 @@ class FuelLogApplication : Application() {
     val database: FuelLogDatabase by lazy { FuelLogDatabase.getInstance(this) }
     val repository: FuelLogRepository by lazy {
         FuelLogRepository(
+            database = database,
             vehicleDao = database.vehicleDao(),
             fuelEntryDao = database.fuelEntryDao(),
             expenseEntryDao = database.expenseEntryDao(),

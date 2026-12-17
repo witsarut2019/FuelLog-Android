@@ -1,7 +1,9 @@
 package com.fuellog.app.data.repository
 
+import androidx.room.withTransaction
 import com.fuellog.app.data.local.ExpenseEntryDao
 import com.fuellog.app.data.local.FuelEntryDao
+import com.fuellog.app.data.local.FuelLogDatabase
 import com.fuellog.app.data.local.ReminderDao
 import com.fuellog.app.data.local.VehicleDao
 import com.fuellog.app.data.model.ExpenseCategory
@@ -15,6 +17,7 @@ import com.fuellog.app.domain.ImportedVehicleData
 import kotlinx.coroutines.flow.Flow
 
 class FuelLogRepository(
+    private val database: FuelLogDatabase,
     private val vehicleDao: VehicleDao,
     private val fuelEntryDao: FuelEntryDao,
     private val expenseEntryDao: ExpenseEntryDao,
@@ -75,20 +78,20 @@ class FuelLogRepository(
 
     suspend fun deleteReminder(reminder: ReminderEntry) = reminderDao.delete(reminder)
 
-    suspend fun importVehicleData(data: ImportedVehicleData): Long {
+    suspend fun importVehicleData(data: ImportedVehicleData): Long = database.withTransaction {
         val vehicleId = vehicleDao.insert(data.vehicle.copy(id = 0L))
-        data.fuelEntries.forEach { fuel ->
-            fuelEntryDao.insert(fuel.copy(id = 0L, vehicleId = vehicleId))
+        if (data.fuelEntries.isNotEmpty()) {
+            fuelEntryDao.insertAll(data.fuelEntries.map { it.copy(id = 0L, vehicleId = vehicleId) })
         }
-        data.expenseEntries.forEach { expense ->
-            expenseEntryDao.insert(expense.copy(id = 0L, vehicleId = vehicleId))
+        if (data.expenseEntries.isNotEmpty()) {
+            expenseEntryDao.insertAll(data.expenseEntries.map { it.copy(id = 0L, vehicleId = vehicleId) })
         }
-        return vehicleId
+        vehicleId
     }
 
     suspend fun clearAllData() = vehicleDao.deleteAll()
 
-    suspend fun seedDemoData(): Long {
+    suspend fun seedDemoData(): Long = database.withTransaction {
         val now = System.currentTimeMillis()
         val dayMs = 86_400_000L
 
@@ -378,6 +381,6 @@ class FuelLogRepository(
             )
         )
 
-        return civicId
+        return@withTransaction civicId
     }
 }

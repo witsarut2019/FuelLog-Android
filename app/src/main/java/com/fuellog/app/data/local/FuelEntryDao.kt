@@ -23,6 +23,9 @@ interface FuelEntryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: FuelEntry): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entries: List<FuelEntry>)
+
     @Update
     suspend fun update(entry: FuelEntry)
 

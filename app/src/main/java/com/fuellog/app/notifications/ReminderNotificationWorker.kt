@@ -130,23 +130,21 @@ class ReminderNotificationWorker(
         }
 
         private fun ensureChannel(context: Context, language: AppLanguage) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val name = if (language == AppLanguage.TH) "แจ้งเตือนดูแลรถ / พ.ร.บ." else "Vehicle Reminders"
-                val desc = if (language == AppLanguage.TH) {
-                    "แจ้งเตือนเมื่อใกล้ถึงกำหนดเช็กระยะ เปลี่ยนน้ำมันเครื่อง ต่อภาษี และ พ.ร.บ."
-                } else {
-                    "Notifications for upcoming service, oil change, tax, and insurance renewals."
-                }
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
-                    name,
-                    NotificationManager.IMPORTANCE_DEFAULT
-                ).apply {
-                    description = desc
-                }
-                val manager = context.getSystemService(NotificationManager::class.java)
-                manager?.createNotificationChannel(channel)
+            val name = if (language == AppLanguage.TH) "แจ้งเตือนดูแลรถ / พ.ร.บ." else "Vehicle Reminders"
+            val desc = if (language == AppLanguage.TH) {
+                "แจ้งเตือนเมื่อใกล้ถึงกำหนดเช็กระยะ เปลี่ยนน้ำมันเครื่อง ต่อภาษี และ พ.ร.บ."
+            } else {
+                "Notifications for upcoming service, oil change, tax, and insurance renewals."
             }
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                name,
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = desc
+            }
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.createNotificationChannel(channel)
         }
     }
 }

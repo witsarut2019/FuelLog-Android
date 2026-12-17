@@ -137,23 +137,24 @@ fun FuelEntryDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Date Row
-                OutlinedTextField(
-                    value = strings.formatDate(timestamp),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(strings.dateLabel) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.CalendarMonth,
-                            contentDescription = null,
-                            modifier = Modifier.clickable { showDatePicker = true }
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showDatePicker = true }
-                )
+                // Date Row (full-area tap target)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = strings.formatDate(timestamp),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(strings.dateLabel) },
+                        trailingIcon = {
+                            Icon(imageVector = Icons.Filled.CalendarMonth, contentDescription = null)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { showDatePicker = true }
+                    )
+                }
 
                 // Odometer
                 OutlinedTextField(
@@ -481,22 +482,23 @@ fun ExpenseEntryDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
-                    value = strings.formatDate(timestamp),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(strings.dateLabel) },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.CalendarMonth,
-                            contentDescription = null,
-                            modifier = Modifier.clickable { showDatePicker = true }
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showDatePicker = true }
-                )
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = strings.formatDate(timestamp),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text(strings.dateLabel) },
+                        trailingIcon = {
+                            Icon(imageVector = Icons.Filled.CalendarMonth, contentDescription = null)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable { showDatePicker = true }
+                    )
+                }
 
                 OutlinedTextField(
                     value = vendor,

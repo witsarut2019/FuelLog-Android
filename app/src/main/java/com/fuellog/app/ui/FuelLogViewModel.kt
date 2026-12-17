@@ -38,6 +38,7 @@ data class FuelLogUiState(
     val periodFilter: PeriodFilter = PeriodFilter(mode = PeriodMode.ALL_TIME),
     val allComputedFuelLogs: List<ComputedFuelLog> = emptyList(),
     val computedFuelLogs: List<ComputedFuelLog> = emptyList(),
+    val allExpenses: List<ExpenseEntry> = emptyList(),
     val expenses: List<ExpenseEntry> = emptyList(),
     val filteredExpenses: List<ExpenseEntry> = emptyList(),
     val selectedExpenseCategory: ExpenseCategory? = null,
@@ -156,6 +157,7 @@ class FuelLogViewModel(
             periodFilter = periodFilter,
             allComputedFuelLogs = allComputedLogs,
             computedFuelLogs = periodComputedLogs,
+            allExpenses = snapshot.expenseEntries,
             expenses = periodExpenses,
             filteredExpenses = filteredExpenses,
             selectedExpenseCategory = categoryFilter,
@@ -349,7 +351,7 @@ class FuelLogViewModel(
         return FuelioCsvConverter.exportVehicleToCsv(
             vehicle = vehicle,
             computedLogs = state.allComputedFuelLogs,
-            expenses = state.expenses
+            expenses = state.allExpenses
         )
     }
 

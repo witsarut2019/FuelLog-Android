@@ -113,45 +113,64 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
         contract = ActivityResultContracts.RequestPermission()
     ) { /* User decision handled gracefully */ }
 
-    // Fuelio CSV Export SAF launcher
+    // Fuelio CSV Export SAF launcher (runs off Main thread on Dispatchers.IO)
     val exportCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val csv = viewModel.buildExportCsv()
-        if (csv == null) {
-            scope.launch { snackbarHostState.showSnackbar(strings.exportCsvError) }
-            return@rememberLauncherForActivityResult
-        }
-        val success = runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(csv.toByteArray(Charsets.UTF_8))
-            }
-        }.isSuccess
         scope.launch {
+            val csv = viewModel.buildExportCsv()
+            if (csv == null) {
+                snackbarHostState.showSnackbar(strings.exportCsvError)
+                return@launch
+            }
+            val success = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(csv.toByteArray(Charsets.UTF_8))
+                    }
+                }.isSuccess
+            }
             snackbarHostState.showSnackbar(
                 if (success) strings.exportCsvSuccess else strings.exportCsvError
             )
         }
     }
 
-    // Fuelio CSV Import SAF launcher
+    // Fuelio CSV Import SAF launcher (runs on Dispatchers.IO with 10 MB size guard)
     val importCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val content = runCatching {
-            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-        }.getOrNull()
-        if (content.isNullOrBlank()) {
-            scope.launch { snackbarHostState.showSnackbar(strings.importCsvError) }
-            return@rememberLauncherForActivityResult
-        }
-        viewModel.importCsv(content) { ok ->
-            scope.launch {
-                snackbarHostState.showSnackbar(
-                    if (ok) strings.importCsvSuccess else strings.importCsvError
-                )
+        scope.launch {
+            val maxBytes = 10 * 1024 * 1024 // 10 MB safety limit
+            val content = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        val out = java.io.ByteArrayOutputStream()
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            total += read
+                            if (total > maxBytes) return@use null
+                            out.write(buffer, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }.getOrNull()
+            }
+            if (content.isNullOrBlank()) {
+                snackbarHostState.showSnackbar(strings.importCsvError)
+                return@launch
+            }
+            viewModel.importCsv(content) { ok ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (ok) strings.importCsvSuccess else strings.importCsvError
+                    )
+                }
             }
         }
     }
