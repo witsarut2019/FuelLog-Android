@@ -8,6 +8,7 @@ import com.fuellog.app.data.model.Vehicle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
 data class ImportedVehicleData(
     val vehicle: Vehicle,
@@ -16,11 +17,13 @@ data class ImportedVehicleData(
 )
 
 /**
- * Exports and imports data in Fuelio's multi-section CSV format:
- * ## Vehicle
- * ## Log
- * ## CostCategories
- * ## Costs
+ * Exports and imports data in Fuelio's exact multi-section CSV format:
+ * ## Vehicle (22 columns)
+ * ## Log (21 columns, km/l unit)
+ * ## CostCategories (6 columns)
+ * ## Costs (18 columns)
+ *
+ * Uses header-name lookup on import so it stays compatible across Fuelio versions.
  */
 object FuelioCsvConverter {
 
@@ -40,18 +43,27 @@ object FuelioCsvConverter {
         expenses: List<ExpenseEntry>
     ): String {
         val sb = StringBuilder()
+        val nowMs = System.currentTimeMillis().toString()
 
-        // Section 1: Vehicle
+        // Section 1: Vehicle (exact Fuelio 22-column header)
         sb.appendLine("\"## Vehicle\"")
-        sb.appendLine("\"Name\",\"Description\",\"DistUnit\",\"FuelUnit\",\"ConsumptionUnit\",\"ImportCSVDateFormat\",\"VIN\",\"Insurance\",\"Plate\",\"Make\",\"Model\",\"Year\",\"TankCount\",\"Tank1Type\",\"Tank1Capacity\"")
+        sb.appendLine(
+            csvRow(
+                "Name", "Description", "DistUnit", "FuelUnit", "ConsumptionUnit",
+                "ImportCSVDateFormat", "VIN", "Insurance", "Plate", "Make",
+                "Model", "Year", "TankCount", "Tank1Type", "Tank2Type",
+                "Active", "Tank1Capacity", "Tank2Capacity", "FuelUnitTank2",
+                "FuelConsumptionTank2", "guid", "lastupdated"
+            )
+        )
         sb.appendLine(
             csvRow(
                 vehicle.name,
-                vehicle.notes,
+                vehicle.notes.ifBlank { "Description" },
                 "0", // km
                 "0", // litres
-                "1", // km/L
-                "yyyy-MM-dd HH:mm",
+                "3", // km/l (Fuelio code 3 = km/L)
+                "yyyy-MM-dd",
                 "",
                 "",
                 vehicle.licensePlate,
@@ -59,56 +71,84 @@ object FuelioCsvConverter {
                 "",
                 vehicle.year?.toString() ?: "",
                 "1",
-                vehicle.fuelType.name,
-                vehicle.tankCapacityLiters?.let { formatNum(it) } ?: ""
+                toFuelioTankTypeCode(vehicle.fuelType),
+                "0",
+                "1",
+                vehicle.tankCapacityLiters?.let { formatNum(it, 1) } ?: "0.0",
+                "0.0",
+                "0",
+                "0",
+                UUID.randomUUID().toString(),
+                nowMs
             )
         )
 
-        // Section 2: Fuel Logs (oldest to newest or newest to oldest — Fuelio uses newest-first)
+        // Section 2: Fuel Logs (exact Fuelio 21-column header)
         sb.appendLine("\"## Log\"")
-        sb.appendLine("\"Data\",\"Odo (km)\",\"Fuel (litres)\",\"Full\",\"Price (optional)\",\"l/100km (optional)\",\"latitude (optional)\",\"longitude (optional)\",\"City (optional)\",\"Notes (optional)\",\"Missed\",\"TankNumber\",\"FuelType\",\"VolumePrice\",\"StationID (optional)\"")
-        computedLogs.forEach { computed ->
+        sb.appendLine(
+            csvRow(
+                "Data", "Odo (km)", "Fuel (litres)", "Full", "Price (optional)",
+                "km/l (optional)", "latitude (optional)", "longitude (optional)",
+                "City (optional)", "Notes (optional)", "Missed", "TankNumber",
+                "FuelType", "VolumePrice", "StationID (optional)", "ExcludeDistance",
+                "UniqueId", "TankCalc", "Weather", "guid", "lastupdated"
+            )
+        )
+        computedLogs.forEachIndexed { idx, computed ->
             val e = computed.entry
             sb.appendLine(
                 csvRow(
                     exportDateFormat.format(Date(e.timestamp)),
-                    formatNum(e.odometerKm),
-                    formatNum(e.liters),
+                    formatNum(e.odometerKm, 1),
+                    formatNum(e.liters, 3),
                     if (e.isFullTank) "1" else "0",
-                    formatNum(e.totalCost),
-                    computed.litersPer100Km?.let { formatNum(it) } ?: "",
-                    "",
-                    "",
+                    formatNum(e.totalCost, 2),
+                    computed.kmPerLiter?.let { formatNum(it, 2) } ?: "",
+                    "0.0",
+                    "0.0",
                     e.stationName,
                     e.notes,
                     if (e.isMissedPrevious) "1" else "0",
                     "1",
-                    e.fuelType.name,
-                    formatNum(e.pricePerLiter),
-                    ""
+                    toFuelioFuelTypeCode(e.fuelType),
+                    formatNum(e.pricePerLiter, 3),
+                    "0",
+                    "0.0",
+                    (e.id.takeIf { it > 0L } ?: (idx + 1L)).toString(),
+                    "0.0",
+                    "",
+                    UUID.randomUUID().toString(),
+                    e.timestamp.toString()
                 )
             )
         }
 
-        // Section 3: Cost Categories
+        // Section 3: Cost Categories (exact Fuelio IDs & 6-column header)
         sb.appendLine("\"## CostCategories\"")
-        sb.appendLine("\"CostTypeID\",\"Name\",\"priority\",\"color\"")
-        ExpenseCategory.entries.forEachIndexed { index, category ->
+        sb.appendLine(csvRow("CostTypeID", "Name", "priority", "color", "guid", "lastupdated"))
+        ExpenseCategory.entries.forEach { category ->
             sb.appendLine(
                 csvRow(
-                    (index + 1).toString(),
-                    category.enLabel,
-                    index.toString(),
-                    String.format(Locale.US, "#%06X", (0xFFFFFF and category.colorHex.toInt()))
+                    toFuelioCostTypeId(category).toString(),
+                    toFuelioCategoryName(category),
+                    "0",
+                    "",
+                    UUID.randomUUID().toString(),
+                    nowMs
                 )
             )
         }
 
-        // Section 4: Costs
+        // Section 4: Costs (exact Fuelio 18-column header)
         sb.appendLine("\"## Costs\"")
-        sb.appendLine("\"CostTitle\",\"Date\",\"Odo\",\"CostTypeID\",\"Notes\",\"Cost\",\"flag\",\"idR\",\"read\",\"RemindOdo\",\"RemindDate\",\"isTemplate\",\"RepeatOdo\",\"RepeatMonths\",\"isIncome\",\"UniqueId\",\"FuelType\"")
-        expenses.forEach { exp ->
-            val typeId = ExpenseCategory.entries.indexOf(exp.category) + 1
+        sb.appendLine(
+            csvRow(
+                "CostTitle", "Date", "Odo", "CostTypeID", "Notes", "Cost",
+                "flag", "idR", "read", "RemindOdo", "RemindDate", "isTemplate",
+                "RepeatOdo", "RepeatMonths", "isIncome", "UniqueId", "guid", "lastupdated"
+            )
+        )
+        expenses.forEachIndexed { idx, exp ->
             val combinedNotes = listOfNotNull(
                 exp.vendor.takeIf { it.isNotBlank() }?.let { "Vendor: $it" },
                 exp.notes.takeIf { it.isNotBlank() }
@@ -118,21 +158,22 @@ object FuelioCsvConverter {
                 csvRow(
                     exp.title,
                     exportDateFormat.format(Date(exp.timestamp)),
-                    exp.odometerKm?.let { formatNum(it) } ?: "",
-                    typeId.toString(),
+                    exp.odometerKm?.let { formatNum(it, 0) } ?: "0",
+                    toFuelioCostTypeId(exp.category).toString(),
                     combinedNotes,
-                    formatNum(exp.amount),
+                    formatNum(exp.amount, 2),
+                    "0",
+                    "0",
+                    "1",
+                    "0",
+                    "2011-01-01",
                     "0",
                     "0",
                     "0",
-                    "",
-                    "",
                     "0",
-                    "0",
-                    "0",
-                    "0",
-                    exp.id.toString(),
-                    ""
+                    (exp.id.takeIf { it > 0L } ?: (idx + 1L)).toString(),
+                    UUID.randomUUID().toString(),
+                    exp.timestamp.toString()
                 )
             )
         }
@@ -145,7 +186,7 @@ object FuelioCsvConverter {
         val lines = cleanContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
         var section = ""
-        var headerSkipped = false
+        var headers: Map<String, Int> = emptyMap()
 
         var vehicle = Vehicle(name = fallbackVehicleName)
         val fuelEntries = mutableListOf<FuelEntry>()
@@ -159,26 +200,41 @@ object FuelioCsvConverter {
             val firstCell = cols[0].trim()
             if (firstCell.startsWith("##")) {
                 section = firstCell.removePrefix("##").trim().lowercase(Locale.US)
-                headerSkipped = false
+                headers = emptyMap()
                 continue
             }
 
-            if (!headerSkipped) {
-                headerSkipped = true
+            if (headers.isEmpty()) {
+                headers = cols.mapIndexed { idx, name ->
+                    name.trim().lowercase(Locale.US) to idx
+                }.toMap()
                 continue
+            }
+
+            fun col(vararg names: String, fallbackIdx: Int = -1): String {
+                for (name in names) {
+                    val idx = headers[name.lowercase(Locale.US)]
+                    if (idx != null) return cols.getOrNull(idx)?.trim().orEmpty()
+                }
+                return if (fallbackIdx >= 0) cols.getOrNull(fallbackIdx)?.trim().orEmpty() else ""
             }
 
             when (section) {
                 "vehicle" -> {
-                    val name = cols.getOrNull(0)?.trim().orEmpty().ifBlank { fallbackVehicleName }
-                    val notes = cols.getOrNull(1)?.trim().orEmpty()
-                    val plate = cols.getOrNull(8)?.trim().orEmpty()
-                    val make = cols.getOrNull(9)?.trim().orEmpty()
-                    val model = cols.getOrNull(10)?.trim().orEmpty()
+                    val name = col("Name", fallbackIdx = 0).ifBlank { fallbackVehicleName }
+                    val desc = col("Description", fallbackIdx = 1).let {
+                        if (it.equals("Description", true)) "" else it
+                    }
+                    val plate = col("Plate", fallbackIdx = 8)
+                    val make = col("Make", fallbackIdx = 9)
+                    val model = col("Model", fallbackIdx = 10)
                     val makeModel = listOf(make, model).filter { it.isNotBlank() }.joinToString(" ")
-                    val year = cols.getOrNull(11)?.trim()?.toIntOrNull()
-                    val fuelType = parseFuelType(cols.getOrNull(13))
-                    val tankCap = cols.getOrNull(14)?.trim()?.toDoubleOrNull()
+                    val year = col("Year", fallbackIdx = 11).toIntOrNull()
+                    val fuelType = parseFuelType(col("Tank1Type", fallbackIdx = 13))
+                    val tankCap = col("Tank1Capacity", fallbackIdx = 16)
+                        .replace(",", "")
+                        .toDoubleOrNull()
+                        ?.takeIf { it > 0.0 }
 
                     vehicle = Vehicle(
                         name = name,
@@ -187,23 +243,29 @@ object FuelioCsvConverter {
                         year = year,
                         fuelType = fuelType,
                         tankCapacityLiters = tankCap,
-                        notes = notes
+                        notes = desc
                     )
                 }
 
                 "log" -> {
-                    val dateStr = cols.getOrNull(0)?.trim().orEmpty()
-                    val odo = cols.getOrNull(1)?.trim()?.replace(",", "")?.toDoubleOrNull() ?: continue
-                    val liters = cols.getOrNull(2)?.trim()?.replace(",", "")?.toDoubleOrNull() ?: continue
+                    val dateStr = col("Data", "Date", fallbackIdx = 0)
+                    val odo = col("Odo (km)", "Odo (mi)", "Odo", fallbackIdx = 1)
+                        .replace(",", "").toDoubleOrNull() ?: continue
+                    val liters = col("Fuel (litres)", "Fuel (gal)", "Fuel", fallbackIdx = 2)
+                        .replace(",", "").toDoubleOrNull() ?: continue
                     if (liters <= 0.0) continue
 
-                    val isFull = cols.getOrNull(3)?.trim()?.let { it == "1" || it.equals("true", true) } ?: true
-                    val rawTotal = cols.getOrNull(4)?.trim()?.replace(",", "")?.toDoubleOrNull()
-                    val station = cols.getOrNull(8)?.trim().orEmpty()
-                    val notes = cols.getOrNull(9)?.trim().orEmpty()
-                    val isMissed = cols.getOrNull(10)?.trim()?.let { it == "1" || it.equals("true", true) } ?: false
-                    val fuelType = parseFuelType(cols.getOrNull(12), vehicle.fuelType)
-                    val rawVolumePrice = cols.getOrNull(13)?.trim()?.replace(",", "")?.toDoubleOrNull()
+                    val isFull = col("Full", fallbackIdx = 3)
+                        .let { it.isEmpty() || it == "1" || it.equals("true", true) }
+                    val rawTotal = col("Price (optional)", "Price", fallbackIdx = 4)
+                        .replace(",", "").toDoubleOrNull()
+                    val station = col("City (optional)", "City", fallbackIdx = 8)
+                    val notes = col("Notes (optional)", "Notes", fallbackIdx = 9)
+                    val isMissed = col("Missed", fallbackIdx = 10)
+                        .let { it == "1" || it.equals("true", true) }
+                    val fuelType = parseFuelType(col("FuelType", fallbackIdx = 12), vehicle.fuelType)
+                    val rawVolumePrice = col("VolumePrice", fallbackIdx = 13)
+                        .replace(",", "").toDoubleOrNull()
 
                     val pricePerLiter = when {
                         rawVolumePrice != null && rawVolumePrice > 0.0 -> rawVolumePrice
@@ -234,20 +296,22 @@ object FuelioCsvConverter {
                 }
 
                 "costcategories" -> {
-                    val id = cols.getOrNull(0)?.trim().orEmpty()
-                    val catName = cols.getOrNull(1)?.trim().orEmpty()
+                    val id = col("CostTypeID", fallbackIdx = 0)
+                    val catName = col("Name", fallbackIdx = 1)
                     if (id.isNotEmpty()) {
                         categoryIdMap[id] = matchExpenseCategory(catName, id.toIntOrNull())
                     }
                 }
 
                 "costs" -> {
-                    val title = cols.getOrNull(0)?.trim().orEmpty().ifBlank { "Expense" }
-                    val dateStr = cols.getOrNull(1)?.trim().orEmpty()
-                    val odo = cols.getOrNull(2)?.trim()?.replace(",", "")?.toDoubleOrNull()
-                    val typeId = cols.getOrNull(3)?.trim().orEmpty()
-                    val rawNotes = cols.getOrNull(4)?.trim().orEmpty()
-                    val amount = cols.getOrNull(5)?.trim()?.replace(",", "")?.toDoubleOrNull() ?: continue
+                    val title = col("CostTitle", fallbackIdx = 0).ifBlank { "Expense" }
+                    val dateStr = col("Date", fallbackIdx = 1)
+                    val odo = col("Odo", fallbackIdx = 2)
+                        .replace(",", "").toDoubleOrNull()?.takeIf { it > 0.0 }
+                    val typeId = col("CostTypeID", fallbackIdx = 3)
+                    val rawNotes = col("Notes", fallbackIdx = 4)
+                    val amount = col("Cost", fallbackIdx = 5)
+                        .replace(",", "").toDoubleOrNull() ?: continue
                     if (amount <= 0.0) continue
 
                     val category = categoryIdMap[typeId] ?: matchExpenseCategory(typeId, typeId.toIntOrNull())
@@ -266,6 +330,9 @@ object FuelioCsvConverter {
                         )
                     )
                 }
+
+                // Gracefully ignore other Fuelio sections such as ## Pictures, ## Category
+                else -> Unit
             }
         }
 
@@ -284,9 +351,77 @@ object FuelioCsvConverter {
         return vendor to notes
     }
 
+    private fun toFuelioTankTypeCode(type: FuelType): String = when (type) {
+        FuelType.DIESEL_B7, FuelType.DIESEL_PREMIUM -> "200"
+        FuelType.LPG -> "300"
+        FuelType.NGV -> "400"
+        FuelType.HYBRID -> "500"
+        else -> "100"
+    }
+
+    private fun toFuelioFuelTypeCode(type: FuelType): String = when (type) {
+        FuelType.GASOHOL_95 -> "110"
+        FuelType.GASOHOL_91 -> "111"
+        FuelType.BENZENE_95 -> "112"
+        FuelType.E20 -> "121"
+        FuelType.E85 -> "122"
+        FuelType.DIESEL_B7 -> "201"
+        FuelType.DIESEL_PREMIUM -> "202"
+        FuelType.LPG -> "301"
+        FuelType.NGV -> "401"
+        FuelType.HYBRID -> "501"
+    }
+
+    private fun toFuelioCostTypeId(category: ExpenseCategory): Int = when (category) {
+        ExpenseCategory.MAINTENANCE -> 2
+        ExpenseCategory.TAX_REGISTRATION -> 4
+        ExpenseCategory.PARKING -> 5
+        ExpenseCategory.CAR_WASH -> 6
+        ExpenseCategory.TOLL -> 7
+        ExpenseCategory.FINE -> 8
+        ExpenseCategory.ACCESSORIES -> 9
+        ExpenseCategory.TIRES_BATTERY -> 1
+        ExpenseCategory.INSURANCE -> 31
+        ExpenseCategory.OTHER -> 99
+    }
+
+    private fun toFuelioCategoryName(category: ExpenseCategory): String = when (category) {
+        ExpenseCategory.MAINTENANCE -> "Maintenance"
+        ExpenseCategory.TAX_REGISTRATION -> "Registration"
+        ExpenseCategory.PARKING -> "Parking"
+        ExpenseCategory.CAR_WASH -> "Wash"
+        ExpenseCategory.TOLL -> "Tolls"
+        ExpenseCategory.FINE -> "Tickets/Fines"
+        ExpenseCategory.ACCESSORIES -> "Tuning"
+        ExpenseCategory.TIRES_BATTERY -> "Service"
+        ExpenseCategory.INSURANCE -> "Insurance"
+        ExpenseCategory.OTHER -> "Other"
+    }
+
     private fun parseFuelType(raw: String?, default: FuelType = FuelType.GASOHOL_95): FuelType {
         if (raw.isNullOrBlank()) return default
         val trimmed = raw.trim()
+
+        // Numeric Fuelio FuelType / Tank1Type codes
+        trimmed.toIntOrNull()?.let { code ->
+            return when (code) {
+                0 -> default
+                100, 110 -> FuelType.GASOHOL_95
+                111 -> FuelType.GASOHOL_91
+                112, 113 -> FuelType.BENZENE_95
+                120, 121 -> FuelType.E20
+                122 -> FuelType.E85
+                200, 201 -> FuelType.DIESEL_B7
+                202 -> FuelType.DIESEL_PREMIUM
+                300, 301 -> FuelType.LPG
+                400, 401 -> FuelType.NGV
+                500, 501 -> FuelType.HYBRID
+                in 101..199 -> FuelType.GASOHOL_95
+                in 203..299 -> FuelType.DIESEL_B7
+                else -> default
+            }
+        }
+
         FuelType.entries.firstOrNull {
             it.name.equals(trimmed, true) ||
                 it.enLabel.equals(trimmed, true) ||
@@ -316,9 +451,16 @@ object FuelioCsvConverter {
             lower.contains("park") || lower.contains("จอด") -> ExpenseCategory.PARKING
             lower.contains("toll") || lower.contains("ทางด่วน") -> ExpenseCategory.TOLL
             lower.contains("tire") || lower.contains("batt") || lower.contains("ยาง") -> ExpenseCategory.TIRES_BATTERY
-            lower.contains("access") || lower.contains("แต่ง") -> ExpenseCategory.ACCESSORIES
+            lower.contains("access") || lower.contains("tuning") || lower.contains("แต่ง") -> ExpenseCategory.ACCESSORIES
             lower.contains("fine") || lower.contains("ticket") || lower.contains("ปรับ") -> ExpenseCategory.FINE
-            numericId != null && numericId in 1..ExpenseCategory.entries.size -> ExpenseCategory.entries[numericId - 1]
+            numericId == 1 || numericId == 2 -> ExpenseCategory.MAINTENANCE
+            numericId == 4 -> ExpenseCategory.TAX_REGISTRATION
+            numericId == 5 -> ExpenseCategory.PARKING
+            numericId == 6 -> ExpenseCategory.CAR_WASH
+            numericId == 7 -> ExpenseCategory.TOLL
+            numericId == 8 -> ExpenseCategory.FINE
+            numericId == 9 -> ExpenseCategory.ACCESSORIES
+            numericId == 31 -> ExpenseCategory.INSURANCE
             else -> ExpenseCategory.OTHER
         }
     }
@@ -341,8 +483,8 @@ object FuelioCsvConverter {
             "\"$escaped\""
         }
 
-    private fun formatNum(value: Double): String =
-        String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+    private fun formatNum(value: Double, decimals: Int = 2): String =
+        String.format(Locale.US, "%.${decimals}f", value).trimEnd('0').trimEnd('.')
 
     internal fun parseCsvLine(line: String): List<String> {
         val result = mutableListOf<String>()
