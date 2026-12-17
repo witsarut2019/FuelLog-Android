@@ -53,6 +53,8 @@ import com.fuellog.app.domain.ComputedFuelLog
 import com.fuellog.app.domain.PeriodFilter
 import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.domain.VehicleSummary
+import com.fuellog.app.ui.components.AddEntryDropdownBar
+import com.fuellog.app.ui.components.AddEntryOption
 import com.fuellog.app.ui.components.RealCarMotionStage
 import com.fuellog.app.ui.components.CostBreakdownDonutCard
 import com.fuellog.app.ui.components.EasyPassLogoBadge
@@ -75,19 +77,20 @@ private sealed class RecentItem(val timestamp: Long) {
 fun DashboardScreen(
     activeVehicle: Vehicle?,
     periodFilter: PeriodFilter,
+    availableYears: List<Int>,
     summary: VehicleSummary,
     fuelLogs: List<ComputedFuelLog>,
     expenses: List<ExpenseEntry>,
     urgentReminderCount: Int,
     onSelectPeriodMode: (PeriodMode) -> Unit,
+    onSelectPeriodYear: (Int) -> Unit,
+    onSelectPeriodMonth: (Int) -> Unit,
     onStepPeriodPrevious: () -> Unit,
     onStepPeriodNext: () -> Unit,
     onOpenVehicleSwitcher: () -> Unit,
     onAddVehicle: () -> Unit,
     onLoadDemoData: () -> Unit,
-    onQuickAddFuel: () -> Unit,
-    onQuickAddExpense: () -> Unit,
-    onQuickAddReminder: () -> Unit,
+    onSelectAddEntryOption: (AddEntryOption) -> Unit,
     onOpenFuelTab: () -> Unit,
     onOpenExpensesTab: () -> Unit,
     onOpenRemindersTab: () -> Unit
@@ -251,44 +254,24 @@ fun DashboardScreen(
             }
         }
 
-        // 2. Minimal Capsule Period Filter
+        // 2. Minimal Capsule Period Filter with Year & Month Dropdown
         item {
             PeriodFilterBar(
                 periodFilter = periodFilter,
                 onSelectMode = onSelectPeriodMode,
                 onStepPrevious = onStepPeriodPrevious,
-                onStepNext = onStepPeriodNext
+                onStepNext = onStepPeriodNext,
+                availableYears = availableYears,
+                onSelectYear = onSelectPeriodYear,
+                onSelectMonth = onSelectPeriodMonth
             )
         }
 
-        // 3. Minimal Quick Actions Strip
+        // 3. Minimal Add New Entry Dropdown Trigger
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                MinimalActionButton(
-                    icon = Icons.Filled.LocalGasStation,
-                    label = strings.navFuel,
-                    tint = MaterialTheme.colorScheme.primary,
-                    onClick = onQuickAddFuel,
-                    modifier = Modifier.weight(1f)
-                )
-                MinimalActionButton(
-                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
-                    label = strings.navExpenses,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    onClick = onQuickAddExpense,
-                    modifier = Modifier.weight(1f)
-                )
-                MinimalActionButton(
-                    icon = Icons.Filled.NotificationsActive,
-                    label = strings.navReminders,
-                    tint = Color(0xFF0284C7),
-                    onClick = onQuickAddReminder,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            AddEntryDropdownBar(
+                onSelectOption = onSelectAddEntryOption
+            )
         }
 
         // 4. Urgent Reminders Alert (only if urgent)

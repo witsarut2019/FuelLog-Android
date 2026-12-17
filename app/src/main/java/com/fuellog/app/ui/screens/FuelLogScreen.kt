@@ -56,9 +56,12 @@ import com.fuellog.app.ui.i18n.LocalStrings
 fun FuelLogScreen(
     activeVehicle: Vehicle?,
     periodFilter: PeriodFilter,
+    availableYears: List<Int>,
     summary: VehicleSummary,
     fuelLogs: List<ComputedFuelLog>,
     onSelectPeriodMode: (PeriodMode) -> Unit,
+    onSelectPeriodYear: (Int) -> Unit,
+    onSelectPeriodMonth: (Int) -> Unit,
     onStepPeriodPrevious: () -> Unit,
     onStepPeriodNext: () -> Unit,
     onEditEntry: (FuelEntry) -> Unit,
@@ -98,7 +101,10 @@ fun FuelLogScreen(
                 periodFilter = periodFilter,
                 onSelectMode = onSelectPeriodMode,
                 onStepPrevious = onStepPeriodPrevious,
-                onStepNext = onStepPeriodNext
+                onStepNext = onStepPeriodNext,
+                availableYears = availableYears,
+                onSelectYear = onSelectPeriodYear,
+                onSelectMonth = onSelectPeriodMonth
             )
         }
 

@@ -36,6 +36,7 @@ data class FuelLogUiState(
     val vehicles: List<Vehicle> = emptyList(),
     val activeVehicle: Vehicle? = null,
     val periodFilter: PeriodFilter = PeriodFilter(mode = PeriodMode.ALL_TIME),
+    val availableYears: List<Int> = emptyList(),
     val allComputedFuelLogs: List<ComputedFuelLog> = emptyList(),
     val computedFuelLogs: List<ComputedFuelLog> = emptyList(),
     val allExpenses: List<ExpenseEntry> = emptyList(),
@@ -150,11 +151,27 @@ class FuelLogViewModel(
             it.status == ReminderStatus.OVERDUE || it.status == ReminderStatus.DUE_SOON
         }
 
+        val cal = java.util.Calendar.getInstance()
+        val currentYear = cal.get(java.util.Calendar.YEAR)
+        val dataYears = buildSet {
+            for (y in currentYear downTo (currentYear - 7)) add(y)
+            add(periodFilter.year)
+            snapshot.fuelEntries.forEach { entry ->
+                cal.timeInMillis = entry.timestamp
+                add(cal.get(java.util.Calendar.YEAR))
+            }
+            snapshot.expenseEntries.forEach { entry ->
+                cal.timeInMillis = entry.timestamp
+                add(cal.get(java.util.Calendar.YEAR))
+            }
+        }.sortedDescending()
+
         FuelLogUiState(
             language = snapshot.language,
             vehicles = snapshot.vehicles,
             activeVehicle = snapshot.activeVehicle,
             periodFilter = periodFilter,
+            availableYears = dataYears,
             allComputedFuelLogs = allComputedLogs,
             computedFuelLogs = periodComputedLogs,
             allExpenses = snapshot.expenseEntries,
@@ -253,6 +270,19 @@ class FuelLogViewModel(
 
     fun setPeriodMode(mode: PeriodMode) {
         periodFilterFlow.value = periodFilterFlow.value.copy(mode = mode)
+    }
+
+    fun setPeriodYear(year: Int) {
+        val current = periodFilterFlow.value
+        val nextMode = if (current.mode == PeriodMode.MONTHLY) PeriodMode.MONTHLY else PeriodMode.YEARLY
+        periodFilterFlow.value = current.copy(mode = nextMode, year = year)
+    }
+
+    fun setPeriodMonth(month: Int) {
+        periodFilterFlow.value = periodFilterFlow.value.copy(
+            mode = PeriodMode.MONTHLY,
+            month = month.coerceIn(0, 11)
+        )
     }
 
     fun stepPeriodPrevious() {

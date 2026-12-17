@@ -361,18 +361,19 @@ fun FuelEntryDialog(
 fun ExpenseEntryDialog(
     vehicleId: Long,
     existing: ExpenseEntry? = null,
+    initialCategory: ExpenseCategory = ExpenseCategory.MAINTENANCE,
     onSave: (ExpenseEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
 
-    var timestamp by remember { mutableLongStateOf(existing?.timestamp ?: System.currentTimeMillis()) }
-    var title by remember { mutableStateOf(existing?.title ?: "") }
-    var category by remember { mutableStateOf(existing?.category ?: ExpenseCategory.MAINTENANCE) }
-    var amountText by remember { mutableStateOf(existing?.amount?.let { formatNumInput(it) } ?: "") }
-    var odometerText by remember { mutableStateOf(existing?.odometerKm?.let { formatNumInput(it) } ?: "") }
-    var vendor by remember { mutableStateOf(existing?.vendor ?: "") }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var timestamp by remember(existing) { mutableLongStateOf(existing?.timestamp ?: System.currentTimeMillis()) }
+    var title by remember(existing) { mutableStateOf(existing?.title ?: "") }
+    var category by remember(existing, initialCategory) { mutableStateOf(existing?.category ?: initialCategory) }
+    var amountText by remember(existing) { mutableStateOf(existing?.amount?.let { formatNumInput(it) } ?: "") }
+    var odometerText by remember(existing) { mutableStateOf(existing?.odometerKm?.let { formatNumInput(it) } ?: "") }
+    var vendor by remember(existing) { mutableStateOf(existing?.vendor ?: "") }
+    var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var showCategoryDropdown by remember { mutableStateOf(false) }

@@ -56,9 +56,12 @@ import com.fuellog.app.ui.i18n.LocalStrings
 fun ExpensesScreen(
     activeVehicle: Vehicle?,
     periodFilter: PeriodFilter,
+    availableYears: List<Int>,
     expenses: List<ExpenseEntry>,
     selectedCategory: ExpenseCategory?,
     onSelectPeriodMode: (PeriodMode) -> Unit,
+    onSelectPeriodYear: (Int) -> Unit,
+    onSelectPeriodMonth: (Int) -> Unit,
     onStepPeriodPrevious: () -> Unit,
     onStepPeriodNext: () -> Unit,
     onSelectCategory: (ExpenseCategory?) -> Unit,
@@ -98,6 +101,9 @@ fun ExpensesScreen(
             onSelectMode = onSelectPeriodMode,
             onStepPrevious = onStepPeriodPrevious,
             onStepNext = onStepPeriodNext,
+            availableYears = availableYears,
+            onSelectYear = onSelectPeriodYear,
+            onSelectMonth = onSelectPeriodMonth,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
         )
 

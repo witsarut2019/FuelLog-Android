@@ -57,10 +57,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fuellog.app.data.local.AppLanguage
+import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.FuelEntry
 import com.fuellog.app.data.model.ReminderEntry
 import com.fuellog.app.data.model.Vehicle
+import com.fuellog.app.ui.components.AddEntryDropdownMenu
+import com.fuellog.app.ui.components.AddEntryOption
 import com.fuellog.app.ui.components.VehicleSwitcherSheet
 import com.fuellog.app.ui.i18n.LocalStrings
 import com.fuellog.app.ui.i18n.stringsFor
@@ -95,18 +98,63 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
 
     var currentTab by remember { mutableStateOf(MainTab.DASHBOARD) }
     var showVehicleSwitcher by remember { mutableStateOf(false) }
+    var showFabAddMenu by remember { mutableStateOf(false) }
 
     var showFuelDialog by remember { mutableStateOf(false) }
     var editingFuelEntry by remember { mutableStateOf<FuelEntry?>(null) }
 
     var showExpenseDialog by remember { mutableStateOf(false) }
     var editingExpenseEntry by remember { mutableStateOf<ExpenseEntry?>(null) }
+    var expenseInitialCategory by remember { mutableStateOf(ExpenseCategory.MAINTENANCE) }
 
     var showReminderDialog by remember { mutableStateOf(false) }
     var editingReminder by remember { mutableStateOf<ReminderEntry?>(null) }
 
     var showVehicleDialog by remember { mutableStateOf(false) }
     var editingVehicle by remember { mutableStateOf<Vehicle?>(null) }
+
+    val handleAddEntryOption: (AddEntryOption) -> Unit = { option ->
+        when (option) {
+            AddEntryOption.FUEL -> {
+                editingFuelEntry = null
+                showFuelDialog = true
+            }
+            AddEntryOption.TOLL -> {
+                editingExpenseEntry = null
+                expenseInitialCategory = ExpenseCategory.TOLL
+                showExpenseDialog = true
+            }
+            AddEntryOption.MAINTENANCE -> {
+                editingExpenseEntry = null
+                expenseInitialCategory = ExpenseCategory.MAINTENANCE
+                showExpenseDialog = true
+            }
+            AddEntryOption.INSURANCE -> {
+                editingExpenseEntry = null
+                expenseInitialCategory = ExpenseCategory.INSURANCE
+                showExpenseDialog = true
+            }
+            AddEntryOption.WASH -> {
+                editingExpenseEntry = null
+                expenseInitialCategory = ExpenseCategory.CAR_WASH
+                showExpenseDialog = true
+            }
+            AddEntryOption.PARKING -> {
+                editingExpenseEntry = null
+                expenseInitialCategory = ExpenseCategory.PARKING
+                showExpenseDialog = true
+            }
+            AddEntryOption.OTHER_EXPENSE -> {
+                editingExpenseEntry = null
+                expenseInitialCategory = ExpenseCategory.OTHER
+                showExpenseDialog = true
+            }
+            AddEntryOption.REMINDER -> {
+                editingReminder = null
+                showReminderDialog = true
+            }
+        }
+    }
 
     // Notification permission launcher (Android 13+)
     val notificationPermLauncher = rememberLauncherForActivityResult(
@@ -334,68 +382,21 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                     }
                 },
                 floatingActionButton = {
-                    when (currentTab) {
-                        MainTab.FUEL -> {
-                            if (state.activeVehicle != null) {
-                                FloatingActionButton(
-                                    onClick = {
-                                        editingFuelEntry = null
-                                        showFuelDialog = true
-                                    },
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = strings.addFuelEntry)
-                                }
+                    if (currentTab != MainTab.VEHICLES && state.activeVehicle != null) {
+                        Box {
+                            FloatingActionButton(
+                                onClick = { showFabAddMenu = true },
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = strings.addFuelEntry)
                             }
+                            AddEntryDropdownMenu(
+                                expanded = showFabAddMenu,
+                                onDismissRequest = { showFabAddMenu = false },
+                                onSelectOption = handleAddEntryOption
+                            )
                         }
-
-                        MainTab.EXPENSES -> {
-                            if (state.activeVehicle != null) {
-                                FloatingActionButton(
-                                    onClick = {
-                                        editingExpenseEntry = null
-                                        showExpenseDialog = true
-                                    },
-                                    containerColor = MaterialTheme.colorScheme.secondary,
-                                    contentColor = MaterialTheme.colorScheme.onSecondary
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = strings.addExpense)
-                                }
-                            }
-                        }
-
-                        MainTab.REMINDERS -> {
-                            if (state.activeVehicle != null) {
-                                FloatingActionButton(
-                                    onClick = {
-                                        editingReminder = null
-                                        showReminderDialog = true
-                                    },
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = strings.addReminder)
-                                }
-                            }
-                        }
-
-                        MainTab.DASHBOARD -> {
-                            if (state.activeVehicle != null) {
-                                FloatingActionButton(
-                                    onClick = {
-                                        editingFuelEntry = null
-                                        showFuelDialog = true
-                                    },
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary
-                                ) {
-                                    Icon(Icons.Filled.LocalGasStation, contentDescription = strings.addFuelEntry)
-                                }
-                            }
-                        }
-
-                        MainTab.VEHICLES -> Unit
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -413,11 +414,14 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                         MainTab.DASHBOARD -> DashboardScreen(
                             activeVehicle = state.activeVehicle,
                             periodFilter = state.periodFilter,
+                            availableYears = state.availableYears,
                             summary = state.summary,
                             fuelLogs = state.computedFuelLogs,
                             expenses = state.expenses,
                             urgentReminderCount = state.urgentReminderCount,
                             onSelectPeriodMode = viewModel::setPeriodMode,
+                            onSelectPeriodYear = viewModel::setPeriodYear,
+                            onSelectPeriodMonth = viewModel::setPeriodMonth,
                             onStepPeriodPrevious = viewModel::stepPeriodPrevious,
                             onStepPeriodNext = viewModel::stepPeriodNext,
                             onOpenVehicleSwitcher = { showVehicleSwitcher = true },
@@ -426,18 +430,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                                 showVehicleDialog = true
                             },
                             onLoadDemoData = onLoadDemo,
-                            onQuickAddFuel = {
-                                editingFuelEntry = null
-                                showFuelDialog = true
-                            },
-                            onQuickAddExpense = {
-                                editingExpenseEntry = null
-                                showExpenseDialog = true
-                            },
-                            onQuickAddReminder = {
-                                editingReminder = null
-                                showReminderDialog = true
-                            },
+                            onSelectAddEntryOption = handleAddEntryOption,
                             onOpenFuelTab = { currentTab = MainTab.FUEL },
                             onOpenExpensesTab = { currentTab = MainTab.EXPENSES },
                             onOpenRemindersTab = { currentTab = MainTab.REMINDERS }
@@ -446,9 +439,12 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                         MainTab.FUEL -> FuelLogScreen(
                             activeVehicle = state.activeVehicle,
                             periodFilter = state.periodFilter,
+                            availableYears = state.availableYears,
                             summary = state.summary,
                             fuelLogs = state.computedFuelLogs,
                             onSelectPeriodMode = viewModel::setPeriodMode,
+                            onSelectPeriodYear = viewModel::setPeriodYear,
+                            onSelectPeriodMonth = viewModel::setPeriodMonth,
                             onStepPeriodPrevious = viewModel::stepPeriodPrevious,
                             onStepPeriodNext = viewModel::stepPeriodNext,
                             onEditEntry = { entry ->
@@ -466,9 +462,12 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                         MainTab.EXPENSES -> ExpensesScreen(
                             activeVehicle = state.activeVehicle,
                             periodFilter = state.periodFilter,
+                            availableYears = state.availableYears,
                             expenses = state.filteredExpenses,
                             selectedCategory = state.selectedExpenseCategory,
                             onSelectPeriodMode = viewModel::setPeriodMode,
+                            onSelectPeriodYear = viewModel::setPeriodYear,
+                            onSelectPeriodMonth = viewModel::setPeriodMonth,
                             onStepPeriodPrevious = viewModel::stepPeriodPrevious,
                             onStepPeriodNext = viewModel::stepPeriodNext,
                             onSelectCategory = viewModel::setExpenseCategoryFilter,
@@ -565,6 +564,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                 ExpenseEntryDialog(
                     vehicleId = state.activeVehicle!!.id,
                     existing = editingExpenseEntry,
+                    initialCategory = expenseInitialCategory,
                     onSave = { entry ->
                         viewModel.saveExpenseEntry(entry)
                         showExpenseDialog = false
