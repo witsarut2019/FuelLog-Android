@@ -465,11 +465,11 @@ fun LocationPickerDialog(
                     }
                 }
 
-                // Interactive Leaflet / OpenStreetMap WebView
+                // Interactive Leaflet Map WebView (bundled local Leaflet + CartoDB Voyager / ESRI fallback)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(260.dp)
+                        .height(265.dp)
                         .clip(RoundedCornerShape(16.dp))
                 ) {
                     AndroidView(
@@ -478,12 +478,29 @@ fun LocationPickerDialog(
                             WebView(ctx).apply {
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
-                                webViewClient = WebViewClient()
+                                settings.allowFileAccess = true
+                                settings.loadWithOverviewMode = true
+                                settings.useWideViewPort = true
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                settings.userAgentString = "FuelLogAndroid/1.0"
+                                setBackgroundColor(android.graphics.Color.parseColor("#E5E7EB"))
+                                setOnTouchListener { v, event ->
+                                    if (event.action == android.view.MotionEvent.ACTION_DOWN ||
+                                        event.action == android.view.MotionEvent.ACTION_MOVE
+                                    ) {
+                                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                                    }
+                                    false
+                                }
+                                webViewClient = object : WebViewClient() {
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        view?.evaluateJavascript("if (window.refreshMapSize) window.refreshMapSize();", null)
+                                    }
+                                }
                                 webChromeClient = WebChromeClient()
                                 addJavascriptInterface(
-                                    object {
-                                        @JavascriptInterface
-                                        fun onMapTap(lat: Double, lng: Double) {
+                                    MapJsBridge(
+                                        onTap = { lat, lng ->
                                             scope.launch(Dispatchers.Main) {
                                                 selectedLat = lat
                                                 selectedLng = lng
@@ -494,21 +511,19 @@ fun LocationPickerDialog(
                                                     placeName = resolved
                                                 }
                                             }
-                                        }
-
-                                        @JavascriptInterface
-                                        fun onStationSelect(name: String, lat: Double, lng: Double) {
+                                        },
+                                        onStation = { name, lat, lng ->
                                             scope.launch(Dispatchers.Main) {
                                                 placeName = name
                                                 selectedLat = lat
                                                 selectedLng = lng
                                             }
                                         }
-                                    },
+                                    ),
                                     "AndroidBridge"
                                 )
                                 loadDataWithBaseURL(
-                                    "https://fuellog.local/",
+                                    "file:///android_asset/",
                                     buildLeafletMapHtml(selectedLat, selectedLng),
                                     "text/html",
                                     "UTF-8",
@@ -577,28 +592,99 @@ fun LocationPickerDialog(
     }
 }
 
+private class MapJsBridge(
+    private val onTap: (Double, Double) -> Unit,
+    private val onStation: (String, Double, Double) -> Unit
+) {
+    @JavascriptInterface
+    fun onMapTap(lat: Double, lng: Double) {
+        onTap(lat, lng)
+    }
+
+    @JavascriptInterface
+    fun onStationSelect(name: String, lat: Double, lng: Double) {
+        onStation(name, lat, lng)
+    }
+}
+
 private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String = """
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="leaflet.css" />
+  <script src="leaflet.js"></script>
   <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #0f172a; }
-    .leaflet-control-attribution { font-size: 9px !important; }
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #e5e7eb; }
+    .leaflet-control-attribution { font-size: 9px !important; opacity: 0.75; }
+    .custom-pin { background: transparent; border: none; }
+    .layer-toggle {
+      position: absolute; top: 10px; right: 10px; z-index: 1000;
+      background: rgba(255,255,255,0.94); color: #0f172a;
+      border: 1px solid rgba(15,23,42,0.18); border-radius: 10px;
+      padding: 6px 10px; font-family: sans-serif; font-size: 12px; font-weight: 700;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+    }
   </style>
 </head>
 <body>
   <div id="map"></div>
+  <button id="layerBtn" class="layer-toggle" onclick="toggleLayer()">ดาวเทียม</button>
   <script>
-    var map = L.map('map', { zoomControl: true }).setView([$initialLat, $initialLng], 15);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap'
-    }).addTo(map);
+    var map = L.map('map', { zoomControl: true, attributionControl: true }).setView([$initialLat, $initialLng], 15);
 
-    var mainMarker = L.marker([$initialLat, $initialLng], { draggable: true }).addTo(map);
+    var streetLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
+      subdomains: 'abcd',
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    });
+
+    var esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: '&copy; Esri'
+    });
+
+    var satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: '&copy; Esri'
+    });
+
+    var switchedFallback = false;
+    streetLayer.on('tileerror', function() {
+      if (!switchedFallback) {
+        switchedFallback = true;
+        map.removeLayer(streetLayer);
+        esriStreet.addTo(map);
+      }
+    });
+
+    streetLayer.addTo(map);
+    var isSat = false;
+    function toggleLayer() {
+      var btn = document.getElementById('layerBtn');
+      if (!isSat) {
+        map.removeLayer(streetLayer);
+        map.removeLayer(esriStreet);
+        satLayer.addTo(map);
+        btn.textContent = 'แผนที่';
+        isSat = true;
+      } else {
+        map.removeLayer(satLayer);
+        (switchedFallback ? esriStreet : streetLayer).addTo(map);
+        btn.textContent = 'ดาวเทียม';
+        isSat = false;
+      }
+    }
+
+    var pinIcon = L.divIcon({
+      className: 'custom-pin',
+      html: '<svg width="34" height="44" viewBox="0 0 34 44" xmlns="http://www.w3.org/2000/svg"><path d="M17 0C7.6 0 0 7.6 0 17c0 12.2 17 27 17 27s17-14.8 17-27C34 7.6 26.4 0 17 0z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="17" cy="17" r="6" fill="#FFFFFF"/></svg>',
+      iconSize: [34, 44],
+      iconAnchor: [17, 44]
+    });
+
+    var mainMarker = L.marker([$initialLat, $initialLng], { draggable: true, icon: pinIcon }).addTo(map);
     var nearbyLayer = L.layerGroup().addTo(map);
 
     mainMarker.on('dragend', function(e) {
@@ -616,17 +702,21 @@ private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String 
       map.setView([lat, lng], zoom || 16, { animate: true });
     };
 
+    window.refreshMapSize = function() {
+      setTimeout(function() { map.invalidateSize(true); }, 120);
+    };
+
     window.setNearbyPins = function(list) {
       nearbyLayer.clearLayers();
       if (!Array.isArray(list)) return;
       list.forEach(function(item) {
         var circle = L.circleMarker([item.lat, item.lng], {
-          radius: 8,
+          radius: 9,
           fillColor: '#0D9488',
           color: '#ffffff',
-          weight: 2,
+          weight: 2.5,
           opacity: 1,
-          fillOpacity: 0.92
+          fillOpacity: 0.95
         }).addTo(nearbyLayer);
         circle.bindTooltip(item.name, { direction: 'top' });
         circle.on('click', function() {
@@ -635,6 +725,8 @@ private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String 
         });
       });
     };
+
+    window.refreshMapSize();
   </script>
 </body>
 </html>
