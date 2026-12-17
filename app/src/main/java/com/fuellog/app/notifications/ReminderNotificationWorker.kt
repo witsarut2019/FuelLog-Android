@@ -97,7 +97,7 @@ class ReminderNotificationWorker(
                 }
 
                 val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setSmallIcon(R.drawable.ic_notification_fuel)
                     .setContentTitle(title)
                     .setContentText(detailParts.joinToString(" • "))
                     .setPriority(NotificationCompat.PRIORITY_DEFAULT)
