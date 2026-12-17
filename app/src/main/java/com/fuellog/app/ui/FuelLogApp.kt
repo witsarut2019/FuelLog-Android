@@ -309,10 +309,14 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                     when (currentTab) {
                         MainTab.DASHBOARD -> DashboardScreen(
                             activeVehicle = state.activeVehicle,
+                            periodFilter = state.periodFilter,
                             summary = state.summary,
                             fuelLogs = state.computedFuelLogs,
                             expenses = state.expenses,
                             urgentReminderCount = state.urgentReminderCount,
+                            onSelectPeriodMode = viewModel::setPeriodMode,
+                            onStepPeriodPrevious = viewModel::stepPeriodPrevious,
+                            onStepPeriodNext = viewModel::stepPeriodNext,
                             onOpenVehicleSwitcher = { showVehicleSwitcher = true },
                             onAddVehicle = {
                                 editingVehicle = null
@@ -334,8 +338,12 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
 
                         MainTab.FUEL -> FuelLogScreen(
                             activeVehicle = state.activeVehicle,
+                            periodFilter = state.periodFilter,
                             summary = state.summary,
                             fuelLogs = state.computedFuelLogs,
+                            onSelectPeriodMode = viewModel::setPeriodMode,
+                            onStepPeriodPrevious = viewModel::stepPeriodPrevious,
+                            onStepPeriodNext = viewModel::stepPeriodNext,
                             onEditEntry = { entry ->
                                 editingFuelEntry = entry
                                 showFuelDialog = true
@@ -350,8 +358,12 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
 
                         MainTab.EXPENSES -> ExpensesScreen(
                             activeVehicle = state.activeVehicle,
+                            periodFilter = state.periodFilter,
                             expenses = state.filteredExpenses,
                             selectedCategory = state.selectedExpenseCategory,
+                            onSelectPeriodMode = viewModel::setPeriodMode,
+                            onStepPeriodPrevious = viewModel::stepPeriodPrevious,
+                            onStepPeriodNext = viewModel::stepPeriodNext,
                             onSelectCategory = viewModel::setExpenseCategoryFilter,
                             onEditExpense = { entry ->
                                 editingExpenseEntry = entry
@@ -428,7 +440,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
             if (showFuelDialog && state.activeVehicle != null) {
                 FuelEntryDialog(
                     vehicle = state.activeVehicle!!,
-                    lastOdometerKm = state.summary.latestOdometerKm,
+                    lastOdometerKm = state.lifetimeLatestOdometerKm,
                     existing = editingFuelEntry,
                     onSave = { entry ->
                         viewModel.saveFuelEntry(entry)
@@ -461,7 +473,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
             if (showReminderDialog && state.activeVehicle != null) {
                 ReminderDialog(
                     vehicleId = state.activeVehicle!!.id,
-                    currentOdometerKm = state.summary.latestOdometerKm,
+                    currentOdometerKm = state.lifetimeLatestOdometerKm,
                     existing = editingReminder,
                     onSave = { entry ->
                         viewModel.saveReminder(entry)

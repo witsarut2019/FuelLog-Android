@@ -15,6 +15,8 @@ import com.fuellog.app.domain.ComputedFuelLog
 import com.fuellog.app.domain.EvaluatedReminder
 import com.fuellog.app.domain.FuelCalculator
 import com.fuellog.app.domain.FuelioCsvConverter
+import com.fuellog.app.domain.PeriodFilter
+import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.domain.ReminderEvaluator
 import com.fuellog.app.domain.ReminderStatus
 import com.fuellog.app.domain.VehicleSummary
@@ -33,6 +35,8 @@ data class FuelLogUiState(
     val language: AppLanguage = AppLanguage.TH,
     val vehicles: List<Vehicle> = emptyList(),
     val activeVehicle: Vehicle? = null,
+    val periodFilter: PeriodFilter = PeriodFilter(mode = PeriodMode.ALL_TIME),
+    val allComputedFuelLogs: List<ComputedFuelLog> = emptyList(),
     val computedFuelLogs: List<ComputedFuelLog> = emptyList(),
     val expenses: List<ExpenseEntry> = emptyList(),
     val filteredExpenses: List<ExpenseEntry> = emptyList(),
@@ -40,6 +44,7 @@ data class FuelLogUiState(
     val reminders: List<EvaluatedReminder> = emptyList(),
     val urgentReminderCount: Int = 0,
     val summary: VehicleSummary = VehicleSummary(),
+    val lifetimeLatestOdometerKm: Double = 0.0,
     val isLoading: Boolean = true
 )
 
@@ -50,6 +55,7 @@ class FuelLogViewModel(
 ) : ViewModel() {
 
     private val selectedCategoryFilter = MutableStateFlow<ExpenseCategory?>(null)
+    private val periodFilterFlow = MutableStateFlow(PeriodFilter(mode = PeriodMode.ALL_TIME))
 
     private val activeVehicleFlow = combine(
         repository.observeVehicles(),
@@ -90,24 +96,44 @@ class FuelLogViewModel(
 
     val uiState: StateFlow<FuelLogUiState> = combine(
         baseDataFlow,
-        selectedCategoryFilter
-    ) { snapshot, categoryFilter ->
+        selectedCategoryFilter,
+        periodFilterFlow
+    ) { snapshot, categoryFilter, periodFilter ->
         val locale = if (snapshot.language == AppLanguage.TH) Locale("th", "TH") else Locale.ENGLISH
-        val computedLogs = FuelCalculator.computeFuelLogs(snapshot.fuelEntries)
-        val summary = FuelCalculator.computeSummary(
+
+        // Compute full-history consumption FIRST so month/year boundaries retain accurate km/L
+        val allComputedLogs = FuelCalculator.computeFuelLogs(snapshot.fuelEntries)
+        val lifetimeSummary = FuelCalculator.computeSummary(
             vehicle = snapshot.activeVehicle,
             fuelEntries = snapshot.fuelEntries,
             expenseEntries = snapshot.expenseEntries,
             locale = locale
         )
-        val filteredExpenses = if (categoryFilter == null) {
-            snapshot.expenseEntries
+
+        // Filter computed logs & expenses by active PeriodFilter
+        val periodComputedLogs = allComputedLogs.filter { periodFilter.matches(it.entry.timestamp) }
+        val periodExpenses = snapshot.expenseEntries.filter { periodFilter.matches(it.timestamp) }
+
+        val periodSummary = if (periodFilter.mode == PeriodMode.ALL_TIME) {
+            lifetimeSummary
         } else {
-            snapshot.expenseEntries.filter { it.category == categoryFilter }
+            computePeriodSummary(
+                vehicle = snapshot.activeVehicle,
+                periodComputedLogs = periodComputedLogs,
+                periodExpenses = periodExpenses,
+                lifetimeLatestOdometer = lifetimeSummary.latestOdometerKm,
+                locale = locale
+            )
+        }
+
+        val filteredExpenses = if (categoryFilter == null) {
+            periodExpenses
+        } else {
+            periodExpenses.filter { it.category == categoryFilter }
         }
 
         val evaluatedReminders = snapshot.reminders
-            .map { ReminderEvaluator.evaluate(it, summary.latestOdometerKm) }
+            .map { ReminderEvaluator.evaluate(it, lifetimeSummary.latestOdometerKm) }
             .sortedWith(
                 compareBy<EvaluatedReminder> {
                     when (it.status) {
@@ -127,13 +153,16 @@ class FuelLogViewModel(
             language = snapshot.language,
             vehicles = snapshot.vehicles,
             activeVehicle = snapshot.activeVehicle,
-            computedFuelLogs = computedLogs,
-            expenses = snapshot.expenseEntries,
+            periodFilter = periodFilter,
+            allComputedFuelLogs = allComputedLogs,
+            computedFuelLogs = periodComputedLogs,
+            expenses = periodExpenses,
             filteredExpenses = filteredExpenses,
             selectedExpenseCategory = categoryFilter,
             reminders = evaluatedReminders,
             urgentReminderCount = urgentCount,
-            summary = summary,
+            summary = periodSummary,
+            lifetimeLatestOdometerKm = lifetimeSummary.latestOdometerKm,
             isLoading = false
         )
     }.stateIn(
@@ -141,6 +170,75 @@ class FuelLogViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = FuelLogUiState()
     )
+
+    private fun computePeriodSummary(
+        vehicle: Vehicle?,
+        periodComputedLogs: List<ComputedFuelLog>,
+        periodExpenses: List<ExpenseEntry>,
+        lifetimeLatestOdometer: Double,
+        locale: Locale
+    ): VehicleSummary {
+        val entries = periodComputedLogs.map { it.entry }
+        val totalFuelCost = entries.sumOf { it.totalCost }
+        val totalOtherExpenses = periodExpenses.sumOf { it.amount }
+        val grandTotal = totalFuelCost + totalOtherExpenses
+        val totalLiters = entries.sumOf { it.liters }
+
+        val periodDistance = periodComputedLogs.mapNotNull { it.deltaKmFromPrev }.sum()
+            .takeIf { it > 0.0 }
+            ?: run {
+                val odos = entries.map { it.odometerKm }
+                if (odos.size >= 2) (odos.max() - odos.min()).coerceAtLeast(0.0) else 0.0
+            }
+
+        val validConsumptions = periodComputedLogs.mapNotNull { it.kmPerLiter }
+        val avgKmPerL = if (validConsumptions.isNotEmpty()) validConsumptions.average() else null
+        val avgLPer100 = avgKmPerL?.let { if (it > 0.0) 100.0 / it else null }
+        val validCostPerKm = periodComputedLogs.mapNotNull { it.costPerKm }
+        val avgFuelCostPerKm = when {
+            validCostPerKm.isNotEmpty() -> validCostPerKm.average()
+            periodDistance > 0.0 && totalFuelCost > 0.0 -> totalFuelCost / periodDistance
+            else -> null
+        }
+        val avgTotalCostPerKm = if (periodDistance > 0.0 && grandTotal > 0.0) grandTotal / periodDistance else null
+
+        val categoryBreakdown = if (totalOtherExpenses > 0.0) {
+            periodExpenses
+                .groupBy { it.category }
+                .map { (cat, list) ->
+                    val sum = list.sumOf { it.amount }
+                    com.fuellog.app.domain.CategoryTotal(
+                        category = cat,
+                        totalAmount = sum,
+                        count = list.size,
+                        share = (sum / totalOtherExpenses).toFloat().coerceIn(0f, 1f)
+                    )
+                }
+                .sortedByDescending { it.totalAmount }
+        } else emptyList()
+
+        val monthlyTrends = FuelCalculator.computeMonthlyTrends(periodComputedLogs, periodExpenses, locale)
+
+        return VehicleSummary(
+            totalFuelCost = totalFuelCost,
+            totalOtherExpenses = totalOtherExpenses,
+            grandTotalCost = grandTotal,
+            totalLiters = totalLiters,
+            totalDistanceKm = periodDistance,
+            latestOdometerKm = lifetimeLatestOdometer.takeIf { it > 0.0 } ?: (vehicle?.initialOdometerKm ?: 0.0),
+            avgKmPerLiter = avgKmPerL,
+            avgLitersPer100Km = avgLPer100,
+            avgFuelCostPerKm = avgFuelCostPerKm,
+            avgTotalCostPerKm = avgTotalCostPerKm,
+            bestKmPerLiter = validConsumptions.maxOrNull(),
+            worstKmPerLiter = validConsumptions.minOrNull(),
+            avgPricePerLiter = if (totalLiters > 0.0) totalFuelCost / totalLiters else null,
+            fuelFillCount = entries.size,
+            expenseCount = periodExpenses.size,
+            expenseByCategory = categoryBreakdown,
+            monthlyTrends = monthlyTrends
+        )
+    }
 
     private data class BaseSnapshot(
         val language: AppLanguage,
@@ -150,6 +248,18 @@ class FuelLogViewModel(
         val expenseEntries: List<ExpenseEntry>,
         val reminders: List<ReminderEntry>
     )
+
+    fun setPeriodMode(mode: PeriodMode) {
+        periodFilterFlow.value = periodFilterFlow.value.copy(mode = mode)
+    }
+
+    fun stepPeriodPrevious() {
+        periodFilterFlow.value = periodFilterFlow.value.stepPrevious()
+    }
+
+    fun stepPeriodNext() {
+        periodFilterFlow.value = periodFilterFlow.value.stepNext()
+    }
 
     fun selectVehicle(vehicleId: Long) {
         viewModelScope.launch {
@@ -225,7 +335,7 @@ class FuelLogViewModel(
             repository.saveReminder(reminder.copy(isCompleted = true))
             val next = ReminderEvaluator.buildNextRecurring(
                 completed = reminder,
-                currentOdometerKm = uiState.value.summary.latestOdometerKm
+                currentOdometerKm = uiState.value.lifetimeLatestOdometerKm
             )
             if (next != null) {
                 repository.saveReminder(next)
@@ -238,7 +348,7 @@ class FuelLogViewModel(
         val vehicle = state.activeVehicle ?: return null
         return FuelioCsvConverter.exportVehicleToCsv(
             vehicle = vehicle,
-            computedLogs = state.computedFuelLogs,
+            computedLogs = state.allComputedFuelLogs,
             expenses = state.expenses
         )
     }

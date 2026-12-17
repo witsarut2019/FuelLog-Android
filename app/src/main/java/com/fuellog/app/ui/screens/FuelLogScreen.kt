@@ -43,16 +43,24 @@ import androidx.compose.ui.unit.dp
 import com.fuellog.app.data.model.FuelEntry
 import com.fuellog.app.data.model.Vehicle
 import com.fuellog.app.domain.ComputedFuelLog
+import com.fuellog.app.domain.PeriodFilter
+import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.domain.VehicleSummary
 import com.fuellog.app.ui.components.ConfirmDeleteDialog
 import com.fuellog.app.ui.components.EmptyVehicleState
+import com.fuellog.app.ui.components.FuelStationBadge
+import com.fuellog.app.ui.components.PeriodFilterBar
 import com.fuellog.app.ui.i18n.LocalStrings
 
 @Composable
 fun FuelLogScreen(
     activeVehicle: Vehicle?,
+    periodFilter: PeriodFilter,
     summary: VehicleSummary,
     fuelLogs: List<ComputedFuelLog>,
+    onSelectPeriodMode: (PeriodMode) -> Unit,
+    onStepPeriodPrevious: () -> Unit,
+    onStepPeriodNext: () -> Unit,
     onEditEntry: (FuelEntry) -> Unit,
     onDeleteEntry: (FuelEntry) -> Unit,
     onAddVehicle: () -> Unit,
@@ -80,116 +88,126 @@ fun FuelLogScreen(
         )
     }
 
-    if (fuelLogs.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.LocalGasStation,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = strings.noFuelLogsTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = strings.noFuelLogsSubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-        return
-    }
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Compact Summary Header
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Row(
+            PeriodFilterBar(
+                periodFilter = periodFilter,
+                onSelectMode = onSelectPeriodMode,
+                onStepPrevious = onStepPeriodPrevious,
+                onStepNext = onStepPeriodNext
+            )
+        }
+
+        if (fuelLogs.isEmpty()) {
+            item {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(vertical = 48.dp, horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column {
-                        Text(
-                            text = strings.avgConsumption,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                        Text(
-                            text = summary.avgKmPerLiter?.let {
-                                "${strings.formatDecimal(it, 2)} ${strings.unitKmPerLiter}"
-                            } ?: "—",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.LocalGasStation,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
                         Text(
-                            text = strings.totalFuelUsed,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                        Text(
-                            text = "${strings.formatDecimal(summary.totalLiters, 1)} ${strings.unitLiter}",
+                            text = if (periodFilter.mode == PeriodMode.ALL_TIME) strings.noFuelLogsTitle else strings.noEntriesInPeriod,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            textAlign = TextAlign.Center
                         )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = strings.fuelSpend,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                        Text(
-                            text = strings.formatCurrency(summary.totalFuelCost),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            text = strings.noFuelLogsSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
             }
-        }
+        } else {
+            // Compact Summary Header
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = strings.avgConsumption,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                            Text(
+                                text = summary.avgKmPerLiter?.let {
+                                    "${strings.formatDecimal(it, 2)} ${strings.unitKmPerLiter}"
+                                } ?: "—",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = strings.totalFuelUsed,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                            Text(
+                                text = "${strings.formatDecimal(summary.totalLiters, 1)} ${strings.unitLiter}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = strings.fuelSpend,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                            Text(
+                                text = strings.formatCurrency(summary.totalFuelCost),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+            }
 
-        items(fuelLogs, key = { it.entry.id }) { computed ->
-            FuelLogCard(
-                computed = computed,
-                onClick = { onEditEntry(computed.entry) },
-                onDelete = { pendingDelete = computed.entry }
-            )
+            items(fuelLogs, key = { it.entry.id }) { computed ->
+                FuelLogCard(
+                    computed = computed,
+                    onClick = { onEditEntry(computed.entry) },
+                    onDelete = { pendingDelete = computed.entry }
+                )
+            }
         }
 
         item { Spacer(Modifier.height(72.dp)) }
@@ -218,27 +236,16 @@ private fun FuelLogCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.LocalGasStation,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                FuelStationBadge(stationName = entry.stationName, size = 42.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = entry.stationName.ifBlank { strings.fuelTypeLabel(entry.fuelType) },
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Spacer(Modifier.width(8.dp))
                         val badgeText = when {
@@ -274,6 +281,7 @@ private fun FuelLogCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.width(6.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = strings.formatCurrency(entry.totalCost),

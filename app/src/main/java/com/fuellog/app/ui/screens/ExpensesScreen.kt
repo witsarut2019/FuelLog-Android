@@ -20,8 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -37,23 +37,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.Vehicle
+import com.fuellog.app.domain.PeriodFilter
+import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.ui.components.ConfirmDeleteDialog
 import com.fuellog.app.ui.components.EmptyVehicleState
+import com.fuellog.app.ui.components.ExpenseItemBadge
+import com.fuellog.app.ui.components.PeriodFilterBar
 import com.fuellog.app.ui.components.categoryIcon
 import com.fuellog.app.ui.i18n.LocalStrings
 
 @Composable
 fun ExpensesScreen(
     activeVehicle: Vehicle?,
+    periodFilter: PeriodFilter,
     expenses: List<ExpenseEntry>,
     selectedCategory: ExpenseCategory?,
+    onSelectPeriodMode: (PeriodMode) -> Unit,
+    onStepPeriodPrevious: () -> Unit,
+    onStepPeriodNext: () -> Unit,
     onSelectCategory: (ExpenseCategory?) -> Unit,
     onEditExpense: (ExpenseEntry) -> Unit,
     onDeleteExpense: (ExpenseEntry) -> Unit,
@@ -85,6 +92,15 @@ fun ExpensesScreen(
     val filteredTotal = expenses.sumOf { it.amount }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        // Period Filter Bar
+        PeriodFilterBar(
+            periodFilter = periodFilter,
+            onSelectMode = onSelectPeriodMode,
+            onStepPrevious = onStepPeriodPrevious,
+            onStepNext = onStepPeriodNext,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
+        )
+
         // Category Filter Chips
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
@@ -131,7 +147,7 @@ fun ExpensesScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.ReceiptLong,
+                            imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(36.dp)
@@ -139,7 +155,7 @@ fun ExpensesScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = strings.noExpensesTitle,
+                        text = if (periodFilter.mode == PeriodMode.ALL_TIME) strings.noExpensesTitle else strings.noEntriesInPeriod,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -217,7 +233,6 @@ private fun ExpenseCard(
     onDelete: () -> Unit
 ) {
     val strings = LocalStrings.current
-    val catColor = Color(entry.category.colorHex)
 
     Card(
         modifier = Modifier
@@ -233,20 +248,12 @@ private fun ExpenseCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(catColor.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = categoryIcon(entry.category),
-                    contentDescription = null,
-                    tint = catColor,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            ExpenseItemBadge(
+                title = entry.title,
+                vendor = entry.vendor,
+                category = entry.category,
+                size = 44.dp
+            )
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(

@@ -39,12 +39,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.Vehicle
 import com.fuellog.app.domain.ComputedFuelLog
+import com.fuellog.app.domain.PeriodFilter
+import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.domain.VehicleSummary
+import com.fuellog.app.ui.components.EasyPassLogoBadge
 import com.fuellog.app.ui.components.EmptyVehicleState
+import com.fuellog.app.ui.components.ExpenseItemBadge
+import com.fuellog.app.ui.components.FuelStationBadge
 import com.fuellog.app.ui.components.MonthlyConsumptionTrendCard
+import com.fuellog.app.ui.components.MonthlySpendBarChartCard
+import com.fuellog.app.ui.components.PeriodFilterBar
 import com.fuellog.app.ui.components.StatCard
 import com.fuellog.app.ui.components.categoryIcon
 import com.fuellog.app.ui.i18n.LocalStrings
@@ -57,10 +65,14 @@ private sealed class RecentItem(val timestamp: Long) {
 @Composable
 fun DashboardScreen(
     activeVehicle: Vehicle?,
+    periodFilter: PeriodFilter,
     summary: VehicleSummary,
     fuelLogs: List<ComputedFuelLog>,
     expenses: List<ExpenseEntry>,
     urgentReminderCount: Int,
+    onSelectPeriodMode: (PeriodMode) -> Unit,
+    onStepPeriodPrevious: () -> Unit,
+    onStepPeriodNext: () -> Unit,
     onOpenVehicleSwitcher: () -> Unit,
     onAddVehicle: () -> Unit,
     onLoadDemoData: () -> Unit,
@@ -177,6 +189,16 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
+
+        // Period Filter Bar (Monthly / Yearly / 6 Months / All Time)
+        item {
+            PeriodFilterBar(
+                periodFilter = periodFilter,
+                onSelectMode = onSelectPeriodMode,
+                onStepPrevious = onStepPeriodPrevious,
+                onStepNext = onStepPeriodNext
+            )
         }
 
         // Urgent Reminders Banner
@@ -312,6 +334,11 @@ fun DashboardScreen(
             MonthlyConsumptionTrendCard(trends = summary.monthlyTrends)
         }
 
+        // Monthly Spend Stacked Bar Chart (Fuel vs Other)
+        item {
+            MonthlySpendBarChartCard(trends = summary.monthlyTrends)
+        }
+
         // Fuel vs Other Expenses Breakdown
         item {
             Card(
@@ -419,12 +446,16 @@ fun DashboardScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = categoryIcon(cat.category),
-                                    contentDescription = null,
-                                    tint = Color(cat.category.colorHex),
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                if (cat.category == ExpenseCategory.TOLL) {
+                                    EasyPassLogoBadge(size = 24.dp)
+                                } else {
+                                    Icon(
+                                        imageVector = categoryIcon(cat.category),
+                                        contentDescription = null,
+                                        tint = Color(cat.category.colorHex),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = strings.categoryLabel(cat.category),
@@ -486,26 +517,14 @@ fun DashboardScreen(
                                             .padding(vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.LocalGasStation,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                                        FuelStationBadge(stationName = entry.stationName, size = 38.dp)
                                         Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = entry.stationName.ifBlank { strings.fuelTypeLabel(entry.fuelType) },
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
                                             )
                                             Text(
                                                 text = "${strings.formatDate(entry.timestamp)} • ${strings.formatDecimal(entry.liters, 2)} ${strings.unitLiter}",
@@ -539,26 +558,19 @@ fun DashboardScreen(
                                             .padding(vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(entry.category.colorHex).copy(alpha = 0.15f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = categoryIcon(entry.category),
-                                                contentDescription = null,
-                                                tint = Color(entry.category.colorHex),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
+                                        ExpenseItemBadge(
+                                            title = entry.title,
+                                            vendor = entry.vendor,
+                                            category = entry.category,
+                                            size = 38.dp
+                                        )
                                         Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = entry.title,
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
                                             )
                                             Text(
                                                 text = "${strings.formatDate(entry.timestamp)} • ${strings.categoryLabel(entry.category)}",

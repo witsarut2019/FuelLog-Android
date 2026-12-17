@@ -23,7 +23,7 @@ import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.LocalCarWash
 import androidx.compose.material.icons.filled.LocalParking
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.TireRepair
@@ -56,7 +56,7 @@ import com.fuellog.app.ui.i18n.LocalStrings
 fun categoryIcon(category: ExpenseCategory): ImageVector = when (category) {
     ExpenseCategory.MAINTENANCE -> Icons.Filled.Build
     ExpenseCategory.INSURANCE -> Icons.Filled.Security
-    ExpenseCategory.TAX_REGISTRATION -> Icons.Filled.ReceiptLong
+    ExpenseCategory.TAX_REGISTRATION -> Icons.AutoMirrored.Filled.ReceiptLong
     ExpenseCategory.CAR_WASH -> Icons.Filled.LocalCarWash
     ExpenseCategory.PARKING -> Icons.Filled.LocalParking
     ExpenseCategory.TOLL -> Icons.Filled.Toll

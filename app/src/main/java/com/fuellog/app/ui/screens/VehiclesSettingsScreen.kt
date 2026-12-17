@@ -239,12 +239,13 @@ fun VehiclesSettingsScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Language,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = Icons.Filled.Language,
+                            bgColor = MaterialTheme.colorScheme.primaryContainer,
+                            iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            size = 38.dp
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             text = strings.languageSetting,
                             style = MaterialTheme.typography.titleSmall,
@@ -310,10 +311,11 @@ fun VehiclesSettingsScreen(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.FileUpload,
-                            contentDescription = null,
-                            tint = if (activeVehicleId != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = Icons.Filled.FileUpload,
+                            bgColor = MaterialTheme.colorScheme.primaryContainer,
+                            iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            size = 40.dp
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -339,10 +341,11 @@ fun VehiclesSettingsScreen(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.FileDownload,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = Icons.Filled.FileDownload,
+                            bgColor = MaterialTheme.colorScheme.secondaryContainer,
+                            iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            size = 40.dp
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -388,10 +391,11 @@ fun VehiclesSettingsScreen(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = Icons.Filled.AutoAwesome,
+                            bgColor = Color(0xFF0284C7).copy(alpha = 0.14f),
+                            iconColor = Color(0xFF0284C7),
+                            size = 40.dp
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -416,10 +420,11 @@ fun VehiclesSettingsScreen(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.DeleteForever,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = Icons.Filled.DeleteForever,
+                            bgColor = MaterialTheme.colorScheme.errorContainer,
+                            iconColor = MaterialTheme.colorScheme.onErrorContainer,
+                            size = 40.dp
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {

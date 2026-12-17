@@ -293,3 +293,140 @@ fun MonthlyConsumptionTrendCard(
         }
     }
 }
+
+@Composable
+fun MonthlySpendBarChartCard(
+    trends: List<MonthlyTrendPoint>,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+    val recentTrends = remember(trends) {
+        trends.filter { it.totalFuelCost > 0.0 || it.totalOtherCost > 0.0 }.takeLast(12)
+    }
+    if (recentTrends.size < 2) return
+
+    var selectedIndex by remember(recentTrends.size) {
+        mutableIntStateOf(recentTrends.lastIndex)
+    }
+    val safeIndex = selectedIndex.coerceIn(0, recentTrends.lastIndex)
+    val selected = recentTrends[safeIndex]
+    val maxTotal = recentTrends.maxOf { it.totalFuelCost + it.totalOtherCost }.coerceAtLeast(1.0)
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = strings.monthlySpendChartTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = selected.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = strings.formatCurrency(selected.totalFuelCost + selected.totalOtherCost),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "${strings.fuelSpend}: ${strings.formatCurrency(selected.totalFuelCost)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${strings.otherExpenses}: ${strings.formatCurrency(selected.totalOtherCost)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            val fuelColor = MaterialTheme.colorScheme.primary
+            val otherColor = MaterialTheme.colorScheme.secondary
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                recentTrends.forEachIndexed { idx, pt ->
+                    val isSelected = idx == safeIndex
+                    val total = pt.totalFuelCost + pt.totalOtherCost
+                    val totalFrac = (total / maxTotal).toFloat().coerceIn(0.06f, 1f)
+                    val fuelFrac = if (total > 0.0) (pt.totalFuelCost / total).toFloat() else 0f
+                    val otherFrac = (1f - fuelFrac).coerceAtLeast(0f)
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { selectedIndex = idx },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height((96.dp * totalFrac).coerceAtLeast(8.dp))
+                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
+                            contentAlignment = Alignment.BottomCenter
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                if (otherFrac > 0.01f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(otherFrac)
+                                            .background(if (isSelected) otherColor else otherColor.copy(alpha = 0.55f))
+                                    )
+                                }
+                                if (fuelFrac > 0.01f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(fuelFrac)
+                                            .background(if (isSelected) fuelColor else fuelColor.copy(alpha = 0.6f))
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = pt.label.substringBefore(" "),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
