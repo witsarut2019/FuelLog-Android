@@ -544,10 +544,14 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
             }
 
             if (showFuelDialog && state.activeVehicle != null) {
+                val allFuelEntries = remember(state.allComputedFuelLogs) {
+                    state.allComputedFuelLogs.map { it.entry }
+                }
                 FuelEntryDialog(
                     vehicle = state.activeVehicle!!,
                     lastOdometerKm = state.lifetimeLatestOdometerKm,
                     existing = editingFuelEntry,
+                    existingFuelEntries = allFuelEntries,
                     onSave = { entry ->
                         viewModel.saveFuelEntry(entry)
                         showFuelDialog = false
@@ -561,10 +565,15 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
             }
 
             if (showExpenseDialog && state.activeVehicle != null) {
+                val allFuelEntries = remember(state.allComputedFuelLogs) {
+                    state.allComputedFuelLogs.map { it.entry }
+                }
                 ExpenseEntryDialog(
                     vehicleId = state.activeVehicle!!.id,
                     existing = editingExpenseEntry,
                     initialCategory = expenseInitialCategory,
+                    existingFuelEntries = allFuelEntries,
+                    vehicleInitialOdometerKm = state.activeVehicle!!.initialOdometerKm,
                     onSave = { entry ->
                         viewModel.saveExpenseEntry(entry)
                         showExpenseDialog = false

@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -52,15 +54,122 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.fuellog.app.data.local.AppLanguage
 import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.FuelEntry
 import com.fuellog.app.data.model.FuelType
 import com.fuellog.app.data.model.Vehicle
+import com.fuellog.app.domain.OdometerIssueSeverity
+import com.fuellog.app.domain.OdometerValidationIssue
+import com.fuellog.app.domain.OdometerValidator
 import com.fuellog.app.ui.components.VehicleColorPalette
 import com.fuellog.app.ui.components.categoryIcon
 import com.fuellog.app.ui.i18n.LocalStrings
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
+
+private fun mergePickedDateWithTime(pickedUtcMillis: Long, referenceMillis: Long): Long {
+    val zone = ZoneId.systemDefault()
+    val pickedDate = Instant.ofEpochMilli(pickedUtcMillis).atZone(ZoneOffset.UTC).toLocalDate()
+    val refTime = Instant.ofEpochMilli(referenceMillis).atZone(zone).toLocalTime()
+    return pickedDate.atTime(refTime).atZone(zone).toInstant().toEpochMilli()
+}
+
+@Composable
+private fun OdometerAlertBanner(
+    issue: OdometerValidationIssue,
+    isTh: Boolean
+) {
+    val isError = issue.severity == OdometerIssueSeverity.ERROR
+    val containerColor = if (isError) {
+        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f)
+    } else {
+        Color(0xFFFEF3C7)
+    }
+    val contentColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        Color(0xFF92400E)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Warning,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (isTh) issue.messageTh else issue.messageEn,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun OdometerConfirmAlertDialog(
+    issue: OdometerValidationIssue,
+    isTh: Boolean,
+    onGoBack: () -> Unit,
+    onSaveAnyway: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onGoBack,
+        icon = {
+            Icon(
+                imageVector = Icons.Filled.Warning,
+                contentDescription = null,
+                tint = if (issue.severity == OdometerIssueSeverity.ERROR) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    Color(0xFFD97706)
+                }
+            )
+        },
+        title = {
+            Text(
+                text = if (isTh) "แจ้งเตือนเลขไมล์ไม่ต่อเนื่อง" else "Odometer Continuity Alert",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = if (isTh) {
+                    "${issue.messageTh}\n\nคุณต้องการกลับไปแก้ไขเลขไมล์ หรือยืนยันบันทึกต่อ?"
+                } else {
+                    "${issue.messageEn}\n\nWould you like to go back and fix the odometer or save anyway?"
+                }
+            )
+        },
+        confirmButton = {
+            Button(onClick = onGoBack) {
+                Text(if (isTh) "กลับไปแก้ไข" else "Go Back & Fix")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onSaveAnyway) {
+                Text(if (isTh) "บันทึกต่อไป" else "Save Anyway")
+            }
+        }
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,10 +177,12 @@ fun FuelEntryDialog(
     vehicle: Vehicle,
     lastOdometerKm: Double,
     existing: FuelEntry? = null,
+    existingFuelEntries: List<FuelEntry> = emptyList(),
     onSave: (FuelEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val isTh = strings.language == AppLanguage.TH
 
     var timestamp by remember { mutableLongStateOf(existing?.timestamp ?: System.currentTimeMillis()) }
     var odometerText by remember {
@@ -95,6 +206,36 @@ fun FuelEntryDialog(
 
     var showFuelDropdown by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var pendingConfirmEntry by remember { mutableStateOf<FuelEntry?>(null) }
+
+    val parsedOdo = odometerText.toDoubleOrNull()
+    val odometerIssue = remember(parsedOdo, timestamp, existingFuelEntries, vehicle.initialOdometerKm, existing?.id, isMissedPrevious) {
+        if (parsedOdo != null && parsedOdo >= 0.0) {
+            OdometerValidator.validate(
+                odometerKm = parsedOdo,
+                timestamp = timestamp,
+                existingFuelEntries = existingFuelEntries,
+                vehicleInitialOdometerKm = vehicle.initialOdometerKm,
+                editingEntryId = existing?.id,
+                isMissedPrevious = isMissedPrevious
+            )
+        } else {
+            null
+        }
+    }
+
+    if (pendingConfirmEntry != null && odometerIssue != null) {
+        OdometerConfirmAlertDialog(
+            issue = odometerIssue,
+            isTh = isTh,
+            onGoBack = { pendingConfirmEntry = null },
+            onSaveAnyway = {
+                val entry = pendingConfirmEntry!!
+                pendingConfirmEntry = null
+                onSave(entry)
+            }
+        )
+    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = timestamp)
@@ -102,7 +243,9 @@ fun FuelEntryDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { timestamp = it }
+                    datePickerState.selectedDateMillis?.let {
+                        timestamp = mergePickedDateWithTime(it, timestamp)
+                    }
                     showDatePicker = false
                 }) { Text(strings.save) }
             },
@@ -156,11 +299,12 @@ fun FuelEntryDialog(
                     )
                 }
 
-                // Odometer
+                // Odometer with live continuity check
                 OutlinedTextField(
                     value = odometerText,
                     onValueChange = { odometerText = filterDecimal(it) },
                     label = { Text(strings.odometerLabel) },
+                    isError = odometerIssue != null,
                     supportingText = if (lastOdometerKm > 0.0) {
                         { Text("${strings.lastOdometerHint} ${strings.formatOdometer(lastOdometerKm)}") }
                     } else null,
@@ -168,6 +312,10 @@ fun FuelEntryDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                odometerIssue?.let { issue ->
+                    OdometerAlertBanner(issue = issue, isTh = isTh)
+                }
 
                 // Liters & Price/L (auto-calculates Total)
                 Row(
@@ -331,22 +479,25 @@ fun FuelEntryDialog(
                             return@Button
                         }
 
-                        onSave(
-                            FuelEntry(
-                                id = existing?.id ?: 0L,
-                                vehicleId = vehicle.id,
-                                timestamp = timestamp,
-                                odometerKm = odo,
-                                liters = finalLiters,
-                                pricePerLiter = finalPpl,
-                                totalCost = finalTotal,
-                                fuelType = fuelType,
-                                isFullTank = isFullTank,
-                                isMissedPrevious = isMissedPrevious,
-                                stationName = stationName.trim(),
-                                notes = notes.trim()
-                            )
+                        val entry = FuelEntry(
+                            id = existing?.id ?: 0L,
+                            vehicleId = vehicle.id,
+                            timestamp = timestamp,
+                            odometerKm = odo,
+                            liters = finalLiters,
+                            pricePerLiter = finalPpl,
+                            totalCost = finalTotal,
+                            fuelType = fuelType,
+                            isFullTank = isFullTank,
+                            isMissedPrevious = isMissedPrevious,
+                            stationName = stationName.trim(),
+                            notes = notes.trim()
                         )
+                        if (odometerIssue != null) {
+                            pendingConfirmEntry = entry
+                        } else {
+                            onSave(entry)
+                        }
                     }) {
                         Text(strings.save)
                     }
@@ -362,10 +513,13 @@ fun ExpenseEntryDialog(
     vehicleId: Long,
     existing: ExpenseEntry? = null,
     initialCategory: ExpenseCategory = ExpenseCategory.MAINTENANCE,
+    existingFuelEntries: List<FuelEntry> = emptyList(),
+    vehicleInitialOdometerKm: Double = 0.0,
     onSave: (ExpenseEntry) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val isTh = strings.language == AppLanguage.TH
 
     var timestamp by remember(existing) { mutableLongStateOf(existing?.timestamp ?: System.currentTimeMillis()) }
     var title by remember(existing) { mutableStateOf(existing?.title ?: "") }
@@ -378,6 +532,34 @@ fun ExpenseEntryDialog(
 
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var pendingConfirmExpense by remember { mutableStateOf<ExpenseEntry?>(null) }
+
+    val parsedExpenseOdo = odometerText.toDoubleOrNull()
+    val expenseOdometerIssue = remember(parsedExpenseOdo, timestamp, existingFuelEntries, vehicleInitialOdometerKm) {
+        if (parsedExpenseOdo != null && parsedExpenseOdo >= 0.0) {
+            OdometerValidator.validate(
+                odometerKm = parsedExpenseOdo,
+                timestamp = timestamp,
+                existingFuelEntries = existingFuelEntries,
+                vehicleInitialOdometerKm = vehicleInitialOdometerKm
+            )
+        } else {
+            null
+        }
+    }
+
+    if (pendingConfirmExpense != null && expenseOdometerIssue != null) {
+        OdometerConfirmAlertDialog(
+            issue = expenseOdometerIssue,
+            isTh = isTh,
+            onGoBack = { pendingConfirmExpense = null },
+            onSaveAnyway = {
+                val entry = pendingConfirmExpense!!
+                pendingConfirmExpense = null
+                onSave(entry)
+            }
+        )
+    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = timestamp)
@@ -385,7 +567,9 @@ fun ExpenseEntryDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { timestamp = it }
+                    datePickerState.selectedDateMillis?.let {
+                        timestamp = mergePickedDateWithTime(it, timestamp)
+                    }
                     showDatePicker = false
                 }) { Text(strings.save) }
             },
@@ -514,10 +698,15 @@ fun ExpenseEntryDialog(
                     value = odometerText,
                     onValueChange = { odometerText = filterDecimal(it) },
                     label = { Text(strings.odometerOptionalLabel) },
+                    isError = expenseOdometerIssue != null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                expenseOdometerIssue?.let { issue ->
+                    OdometerAlertBanner(issue = issue, isTh = isTh)
+                }
 
                 OutlinedTextField(
                     value = notes,
@@ -543,19 +732,22 @@ fun ExpenseEntryDialog(
                             errorMessage = strings.expenseValidationError
                             return@Button
                         }
-                        onSave(
-                            ExpenseEntry(
-                                id = existing?.id ?: 0L,
-                                vehicleId = vehicleId,
-                                timestamp = timestamp,
-                                title = title.trim(),
-                                category = category,
-                                amount = amount,
-                                odometerKm = odometerText.toDoubleOrNull(),
-                                vendor = vendor.trim(),
-                                notes = notes.trim()
-                            )
+                        val entry = ExpenseEntry(
+                            id = existing?.id ?: 0L,
+                            vehicleId = vehicleId,
+                            timestamp = timestamp,
+                            title = title.trim(),
+                            category = category,
+                            amount = amount,
+                            odometerKm = odometerText.toDoubleOrNull(),
+                            vendor = vendor.trim(),
+                            notes = notes.trim()
                         )
+                        if (expenseOdometerIssue != null) {
+                            pendingConfirmExpense = entry
+                        } else {
+                            onSave(entry)
+                        }
                     }) {
                         Text(strings.save)
                     }

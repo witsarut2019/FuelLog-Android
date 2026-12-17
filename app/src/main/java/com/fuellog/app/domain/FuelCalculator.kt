@@ -127,7 +127,10 @@ object FuelCalculator {
             )
         }
 
-        return computedAsc.reversed()
+        return computedAsc.sortedWith(
+            compareByDescending<ComputedFuelLog> { it.entry.timestamp }
+                .thenByDescending { it.entry.id }
+        )
     }
 
     fun computeMonthlyTrends(

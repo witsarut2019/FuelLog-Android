@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ExpenseEntryDao {
-    @Query("SELECT * FROM expense_entries WHERE vehicleId = :vehicleId ORDER BY timestamp DESC")
+    @Query("SELECT * FROM expense_entries WHERE vehicleId = :vehicleId ORDER BY timestamp DESC, id DESC")
     fun observeByVehicle(vehicleId: Long): Flow<List<ExpenseEntry>>
 
     @Query("SELECT * FROM expense_entries WHERE id = :id")

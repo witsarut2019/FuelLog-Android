@@ -68,9 +68,9 @@ import com.fuellog.app.ui.components.StatCard
 import com.fuellog.app.ui.components.categoryIcon
 import com.fuellog.app.ui.i18n.LocalStrings
 
-private sealed class RecentItem(val timestamp: Long) {
-    class Fuel(val log: ComputedFuelLog) : RecentItem(log.entry.timestamp)
-    class Expense(val entry: ExpenseEntry) : RecentItem(entry.timestamp)
+private sealed class RecentItem(val timestamp: Long, val entryId: Long) {
+    class Fuel(val log: ComputedFuelLog) : RecentItem(log.entry.timestamp, log.entry.id)
+    class Expense(val entry: ExpenseEntry) : RecentItem(entry.timestamp, entry.id)
 }
 
 @Composable
@@ -108,7 +108,7 @@ fun DashboardScreen(
     }
 
     val recentItems = (fuelLogs.map { RecentItem.Fuel(it) } + expenses.map { RecentItem.Expense(it) })
-        .sortedByDescending { it.timestamp }
+        .sortedWith(compareByDescending<RecentItem> { it.timestamp }.thenByDescending { it.entryId })
         .take(5)
 
     val bodyStyle = CarCatalog.bodyStyleFor(activeVehicle)
