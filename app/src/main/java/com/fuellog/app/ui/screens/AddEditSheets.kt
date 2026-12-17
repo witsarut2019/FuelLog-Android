@@ -580,34 +580,40 @@ fun VehicleDialog(
         }
     }
 
-    var selectedBrandId by remember {
+    var selectedBrandId by remember(existing) {
         mutableStateOf(
-            existing?.brand?.takeIf { it.isNotBlank() }
-                ?: initialModel?.brandId
+            initialModel?.brandId
+                ?: existing?.brand?.takeIf { it.isNotBlank() }
                 ?: com.fuellog.app.data.model.CarCatalog.brands.first().id
         )
     }
-    var selectedModelKey by remember {
+    var selectedModelKey by remember(existing) {
         mutableStateOf(
-            existing?.modelKey?.takeIf { it.isNotBlank() }
-                ?: initialModel?.key
+            initialModel?.key
+                ?: existing?.modelKey?.takeIf { it.isNotBlank() }
                 ?: com.fuellog.app.data.model.CarCatalog.modelsForBrand(selectedBrandId).firstOrNull()?.key.orEmpty()
         )
     }
 
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var makeModel by remember { mutableStateOf(existing?.makeModel ?: "") }
-    var licensePlate by remember { mutableStateOf(existing?.licensePlate ?: "") }
-    var yearText by remember { mutableStateOf(existing?.year?.toString() ?: "") }
-    var fuelType by remember { mutableStateOf(existing?.fuelType ?: FuelType.GASOHOL_95) }
-    var tankText by remember { mutableStateOf(existing?.tankCapacityLiters?.let { formatNumInput(it) } ?: "") }
-    var initialOdoText by remember {
+    var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
+    var makeModel by remember(existing) { mutableStateOf(existing?.makeModel ?: "") }
+    var licensePlate by remember(existing) { mutableStateOf(existing?.licensePlate ?: "") }
+    var yearText by remember(existing) { mutableStateOf(existing?.year?.toString() ?: "") }
+    var fuelType by remember(existing) { mutableStateOf(existing?.fuelType ?: FuelType.GASOHOL_95) }
+    var tankText by remember(existing) { mutableStateOf(existing?.tankCapacityLiters?.let { formatNumInput(it) } ?: "") }
+    var initialOdoText by remember(existing) {
         mutableStateOf(
             if (existing != null && existing.initialOdometerKm > 0.0) formatNumInput(existing.initialOdometerKm) else ""
         )
     }
-    var selectedColor by remember { mutableLongStateOf(existing?.colorHex ?: VehicleColorPalette.first()) }
-    var notes by remember { mutableStateOf(existing?.notes ?: "") }
+    var selectedColor by remember(existing) {
+        mutableLongStateOf(
+            existing?.colorHex
+                ?: initialModel?.defaultPaintHex
+                ?: com.fuellog.app.data.model.CarCatalog.carPaintPalette.first().second
+        )
+    }
+    var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var showBrandDropdown by remember { mutableStateOf(false) }
@@ -617,11 +623,11 @@ fun VehicleDialog(
     val availableModels = remember(selectedBrandId) {
         com.fuellog.app.data.model.CarCatalog.modelsForBrand(selectedBrandId)
     }
-    val currentModelSpec = remember(selectedModelKey) {
+    val currentModelSpec = remember(selectedModelKey, selectedBrandId) {
         com.fuellog.app.data.model.CarCatalog.findModel(selectedModelKey)
+            ?: availableModels.firstOrNull()
     }
-    val previewDrawable = currentModelSpec?.bodyStyle?.backgroundRes
-        ?: com.fuellog.app.data.model.CarBodyStyle.SEDAN.backgroundRes
+    val previewBodyStyle = currentModelSpec?.bodyStyle ?: com.fuellog.app.data.model.CarBodyStyle.SEDAN
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -646,45 +652,36 @@ fun VehicleDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Live Car Model Preview Banner
+                // Live 60fps Animated Car Model Preview Stage
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(132.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .height(148.dp)
+                        .clip(RoundedCornerShape(18.dp))
                 ) {
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(id = previewDrawable),
-                        contentDescription = currentModelSpec?.modelName,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    com.fuellog.app.ui.components.AnimatedCarStage(
+                        bodyStyle = previewBodyStyle,
+                        carPaintColor = Color(selectedColor),
+                        alignRight = false,
                         modifier = Modifier.matchParentSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color.Black.copy(alpha = 0.72f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
                     )
                     Column(
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
+                            .align(Alignment.TopStart)
                             .padding(12.dp)
                     ) {
                         val brandDisplay = com.fuellog.app.data.model.CarCatalog.findBrand(selectedBrandId)?.displayName.orEmpty()
-                        if (brandDisplay.isNotBlank()) {
-                            Text(
-                                text = brandDisplay.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.8f),
-                                fontWeight = FontWeight.Bold
-                            )
+                        val bodyName = if (strings.language == com.fuellog.app.data.local.AppLanguage.TH) {
+                            previewBodyStyle.thLabel
+                        } else {
+                            previewBodyStyle.enLabel
                         }
+                        Text(
+                            text = listOf(brandDisplay.uppercase(), bodyName).filter { it.isNotBlank() }.joinToString(" • "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontWeight = FontWeight.Bold
+                        )
                         Text(
                             text = currentModelSpec?.modelName ?: name.ifBlank { strings.addVehicle },
                             style = MaterialTheme.typography.titleMedium,
@@ -694,7 +691,7 @@ fun VehicleDialog(
                     }
                 }
 
-                // Brand & Model Selectors
+                // Brand & Model Selectors (strictly synced)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -726,15 +723,17 @@ fun VehicleDialog(
                                         selectedBrandId = brand.id
                                         val firstModel = com.fuellog.app.data.model.CarCatalog.modelsForBrand(brand.id).firstOrNull()
                                         if (firstModel != null) {
+                                            val prevModelName = currentModelSpec?.modelName
                                             selectedModelKey = firstModel.key
-                                            if (existing == null && name.isBlank()) {
+                                            if (existing == null && (name.isBlank() || name == prevModelName)) {
                                                 name = firstModel.modelName
                                             }
                                             makeModel = firstModel.modelName
                                             fuelType = firstModel.defaultFuelType
-                                            if (tankText.isBlank() && firstModel.defaultTankLiters != null) {
-                                                tankText = formatNumInput(firstModel.defaultTankLiters)
+                                            if (existing == null) {
+                                                selectedColor = firstModel.defaultPaintHex
                                             }
+                                            firstModel.defaultTankLiters?.let { tankText = formatNumInput(it) }
                                         }
                                         showBrandDropdown = false
                                     }
@@ -767,15 +766,56 @@ fun VehicleDialog(
                                 DropdownMenuItem(
                                     text = { Text(spec.modelName) },
                                     onClick = {
+                                        val prevModelName = currentModelSpec?.modelName
                                         selectedModelKey = spec.key
-                                        if (existing == null && (name.isBlank() || com.fuellog.app.data.model.CarCatalog.models.any { it.modelName == name })) {
+                                        if (existing == null && (name.isBlank() || name == prevModelName || com.fuellog.app.data.model.CarCatalog.models.any { it.modelName == name })) {
                                             name = spec.modelName
                                         }
                                         makeModel = spec.modelName
                                         fuelType = spec.defaultFuelType
+                                        if (existing == null) {
+                                            selectedColor = spec.defaultPaintHex
+                                        }
                                         spec.defaultTankLiters?.let { tankText = formatNumInput(it) }
                                         showModelDropdown = false
                                     }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Realistic Car Paint Swatches (live-repaints the animated car!)
+                Text(
+                    text = strings.vehicleColorLabel,
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    com.fuellog.app.data.model.CarCatalog.carPaintPalette.forEach { (_, colorHex) ->
+                        val isSelected = selectedColor == colorHex
+                        val isLightColor = colorHex == 0xFFE2E8F0L || colorHex == 0xFF94A3B8L
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color(colorHex))
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = CircleShape
+                                )
+                                .clickable { selectedColor = colorHex },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = if (isLightColor) Color(0xFF111827) else Color.White,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -874,41 +914,6 @@ fun VehicleDialog(
                     )
                 }
 
-                // Accent color picker
-                Text(
-                    text = strings.vehicleColorLabel,
-                    style = MaterialTheme.typography.labelLarge
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    VehicleColorPalette.forEach { colorHex ->
-                        val isSelected = selectedColor == colorHex
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color(colorHex))
-                                .then(
-                                    if (isSelected) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable { selectedColor = colorHex },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -937,7 +942,7 @@ fun VehicleDialog(
                                 id = existing?.id ?: 0L,
                                 name = name.trim(),
                                 brand = selectedBrandId,
-                                modelKey = selectedModelKey,
+                                modelKey = currentModelSpec?.key ?: selectedModelKey,
                                 makeModel = makeModel.trim(),
                                 licensePlate = licensePlate.trim(),
                                 year = yearText.toIntOrNull(),
