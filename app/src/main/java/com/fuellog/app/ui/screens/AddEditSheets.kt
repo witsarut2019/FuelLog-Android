@@ -571,6 +571,28 @@ fun VehicleDialog(
 ) {
     val strings = LocalStrings.current
 
+    val initialModel = remember(existing) {
+        existing?.let {
+            com.fuellog.app.data.model.CarCatalog.findModel(it.modelKey)
+                ?: com.fuellog.app.data.model.CarCatalog.detectModelFromText(it.name, it.makeModel, it.brand)
+        }
+    }
+
+    var selectedBrandId by remember {
+        mutableStateOf(
+            existing?.brand?.takeIf { it.isNotBlank() }
+                ?: initialModel?.brandId
+                ?: com.fuellog.app.data.model.CarCatalog.brands.first().id
+        )
+    }
+    var selectedModelKey by remember {
+        mutableStateOf(
+            existing?.modelKey?.takeIf { it.isNotBlank() }
+                ?: initialModel?.key
+                ?: com.fuellog.app.data.model.CarCatalog.modelsForBrand(selectedBrandId).firstOrNull()?.key.orEmpty()
+        )
+    }
+
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var makeModel by remember { mutableStateOf(existing?.makeModel ?: "") }
     var licensePlate by remember { mutableStateOf(existing?.licensePlate ?: "") }
@@ -585,7 +607,19 @@ fun VehicleDialog(
     var selectedColor by remember { mutableLongStateOf(existing?.colorHex ?: VehicleColorPalette.first()) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    var showBrandDropdown by remember { mutableStateOf(false) }
+    var showModelDropdown by remember { mutableStateOf(false) }
     var showFuelDropdown by remember { mutableStateOf(false) }
+
+    val availableModels = remember(selectedBrandId) {
+        com.fuellog.app.data.model.CarCatalog.modelsForBrand(selectedBrandId)
+    }
+    val currentModelSpec = remember(selectedModelKey) {
+        com.fuellog.app.data.model.CarCatalog.findModel(selectedModelKey)
+    }
+    val previewDrawable = currentModelSpec?.bodyStyle?.backgroundRes
+        ?: com.fuellog.app.data.model.CarBodyStyle.SEDAN.backgroundRes
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -609,6 +643,142 @@ fun VehicleDialog(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
+
+                // Live Car Model Preview Banner
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(132.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                ) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = previewDrawable),
+                        contentDescription = currentModelSpec?.modelName,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = 0.72f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(12.dp)
+                    ) {
+                        val brandDisplay = com.fuellog.app.data.model.CarCatalog.findBrand(selectedBrandId)?.displayName.orEmpty()
+                        if (brandDisplay.isNotBlank()) {
+                            Text(
+                                text = brandDisplay.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.8f),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = currentModelSpec?.modelName ?: name.ifBlank { strings.addVehicle },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                // Brand & Model Selectors
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExposedDropdownMenuBox(
+                        expanded = showBrandDropdown,
+                        onExpandedChange = { showBrandDropdown = it },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        OutlinedTextField(
+                            value = com.fuellog.app.data.model.CarCatalog.findBrand(selectedBrandId)?.displayName ?: selectedBrandId,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(strings.carBrandLabel) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showBrandDropdown) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = showBrandDropdown,
+                            onDismissRequest = { showBrandDropdown = false }
+                        ) {
+                            com.fuellog.app.data.model.CarCatalog.brands.forEach { brand ->
+                                DropdownMenuItem(
+                                    text = { Text(brand.displayName) },
+                                    onClick = {
+                                        selectedBrandId = brand.id
+                                        val firstModel = com.fuellog.app.data.model.CarCatalog.modelsForBrand(brand.id).firstOrNull()
+                                        if (firstModel != null) {
+                                            selectedModelKey = firstModel.key
+                                            if (existing == null && name.isBlank()) {
+                                                name = firstModel.modelName
+                                            }
+                                            makeModel = firstModel.modelName
+                                            fuelType = firstModel.defaultFuelType
+                                            if (tankText.isBlank() && firstModel.defaultTankLiters != null) {
+                                                tankText = formatNumInput(firstModel.defaultTankLiters)
+                                            }
+                                        }
+                                        showBrandDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(
+                        expanded = showModelDropdown,
+                        onExpandedChange = { showModelDropdown = it },
+                        modifier = Modifier.weight(1.15f)
+                    ) {
+                        OutlinedTextField(
+                            value = currentModelSpec?.modelName ?: "",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(strings.carModelLabel) },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showModelDropdown) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                        )
+                        ExposedDropdownMenu(
+                            expanded = showModelDropdown,
+                            onDismissRequest = { showModelDropdown = false }
+                        ) {
+                            availableModels.forEach { spec ->
+                                DropdownMenuItem(
+                                    text = { Text(spec.modelName) },
+                                    onClick = {
+                                        selectedModelKey = spec.key
+                                        if (existing == null && (name.isBlank() || com.fuellog.app.data.model.CarCatalog.models.any { it.modelName == name })) {
+                                            name = spec.modelName
+                                        }
+                                        makeModel = spec.modelName
+                                        fuelType = spec.defaultFuelType
+                                        spec.defaultTankLiters?.let { tankText = formatNumInput(it) }
+                                        showModelDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = name,
@@ -764,6 +934,8 @@ fun VehicleDialog(
                             Vehicle(
                                 id = existing?.id ?: 0L,
                                 name = name.trim(),
+                                brand = selectedBrandId,
+                                modelKey = selectedModelKey,
                                 makeModel = makeModel.trim(),
                                 licensePlate = licensePlate.trim(),
                                 year = yearText.toIntOrNull(),

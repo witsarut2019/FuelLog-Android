@@ -14,7 +14,7 @@ import com.fuellog.app.data.model.Vehicle
 
 @Database(
     entities = [Vehicle::class, FuelEntry::class, ExpenseEntry::class, ReminderEntry::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -54,6 +54,13 @@ abstract class FuelLogDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `vehicles` ADD COLUMN `brand` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `vehicles` ADD COLUMN `modelKey` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): FuelLogDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -61,7 +68,7 @@ abstract class FuelLogDatabase : RoomDatabase() {
                     FuelLogDatabase::class.java,
                     "fuellog.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

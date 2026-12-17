@@ -111,150 +111,207 @@ fun DashboardScreen(
 
     val latestFill = fuelLogs.firstOrNull()?.entry
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // 1. Gradient Hero Vehicle Card
-        item {
-            val baseColor = Color(activeVehicle.colorHex)
-            val deepShade = lerp(baseColor, Color(0xFF031F18), 0.45f)
-            val brightShade = lerp(baseColor, Color(0xFF2DD4BF), 0.25f)
+    val carBgRes = com.fuellog.app.data.model.CarCatalog.backgroundDrawableFor(activeVehicle)
+    val brandInfo = com.fuellog.app.data.model.CarCatalog.findBrand(activeVehicle.brand)
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(deepShade, baseColor, brightShade)
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Subtle ambient car backdrop behind top of Dashboard
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(id = carBgRes),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alpha = 0.10f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(340.dp)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(340.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            MaterialTheme.colorScheme.background
                         )
                     )
-                    .clickable(onClick = onOpenVehicleSwitcher)
-            ) {
-                // Decorative ambient circles
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.07f),
-                        radius = size.height * 0.72f,
-                        center = Offset(size.width * 0.92f, size.height * 0.2f)
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.05f),
-                        radius = size.height * 0.55f,
-                        center = Offset(size.width * 0.75f, size.height * 0.95f)
-                    )
-                }
+                )
+        )
 
-                Column(modifier = Modifier.padding(20.dp)) {
-                    // Vehicle Name + License Plate Pill + Switch Chevron
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.DirectionsCar,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = activeVehicle.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (activeVehicle.licensePlate.isNotBlank()) {
-                            Spacer(Modifier.width(8.dp))
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // 1. Studio Car Photo Hero Vehicle Card
+            item {
+                val baseColor = Color(activeVehicle.colorHex)
+                val deepShade = lerp(baseColor, Color(0xFF041A14), 0.65f)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable(onClick = onOpenVehicleSwitcher)
+                ) {
+                    // Selected car model photorealistic studio background
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(id = carBgRes),
+                        contentDescription = activeVehicle.name,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+
+                    // Left-to-right + bottom scrim for crystal-clear typography while showcasing the car on the right
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.0f to deepShade.copy(alpha = 0.90f),
+                                    0.48f to deepShade.copy(alpha = 0.68f),
+                                    1.0f to deepShade.copy(alpha = 0.18f)
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.25f),
+                                    0.55f to Color.Transparent,
+                                    1.0f to Color.Black.copy(alpha = 0.68f)
+                                )
+                            )
+                    )
+
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        // Brand Pill + Vehicle Name + License Plate Pill + Switch Chevron
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (brandInfo != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(brandInfo.badgeColorHex)
+                                ) {
+                                    Text(
+                                        text = brandInfo.displayName.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.DirectionsCar,
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.9f),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(
+                                text = activeVehicle.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (activeVehicle.licensePlate.isNotBlank()) {
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color.Black.copy(alpha = 0.32f),
+                                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.35f))
+                                ) {
+                                    Text(
+                                        text = activeVehicle.licensePlate,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = strings.selectVehicle,
+                                tint = Color.White.copy(alpha = 0.9f)
+                            )
+                        }
+
+                        Spacer(Modifier.height(18.dp))
+
+                        // Total Spend Hero Figure + Fuel Type Pill
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Column {
+                                Text(
+                                    text = strings.totalSpend.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.8f)
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = strings.formatCurrency(summary.grandTotalCost),
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = Color.White
+                                )
+                            }
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color.White.copy(alpha = 0.16f),
-                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f))
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.Black.copy(alpha = 0.38f),
+                                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.28f))
                             ) {
                                 Text(
-                                    text = activeVehicle.licensePlate,
+                                    text = strings.fuelTypeLabel(activeVehicle.fuelType),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
                         }
-                        Spacer(Modifier.weight(1f))
-                        Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = strings.selectVehicle,
-                            tint = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
 
-                    Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(16.dp))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.22f), thickness = 0.8.dp)
+                        Spacer(Modifier.height(10.dp))
 
-                    // Total Spend Hero Figure + Fuel Type Pill
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column {
-                            Text(
-                                text = strings.totalSpend.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.75f)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = strings.formatCurrency(summary.grandTotalCost),
-                                style = MaterialTheme.typography.displaySmall,
-                                color = Color.White
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.White.copy(alpha = 0.16f)
+                        // Bottom Metadata Row: Odometer & Latest Fill-up
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = strings.fuelTypeLabel(activeVehicle.fuelType),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                text = "${strings.latestOdometer}: ${strings.formatOdometer(summary.latestOdometerKm)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.95f),
+                                fontWeight = FontWeight.SemiBold
                             )
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.18f), thickness = 0.8.dp)
-                    Spacer(Modifier.height(10.dp))
-
-                    // Bottom Metadata Row: Odometer & Latest Fill-up
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${strings.latestOdometer}: ${strings.formatOdometer(summary.latestOdometerKm)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontWeight = FontWeight.Medium
-                        )
-                        if (latestFill != null) {
-                            Text(
-                                text = "${strings.formatDate(latestFill.timestamp)} (${strings.formatDecimal(latestFill.liters, 1)} ${strings.unitLiter})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.8f)
-                            )
+                            if (latestFill != null) {
+                                Text(
+                                    text = "${strings.formatDate(latestFill.timestamp)} (${strings.formatDecimal(latestFill.liters, 1)} ${strings.unitLiter})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
         // 2. Capsule Period Filter Bar
         item {
@@ -601,6 +658,7 @@ fun DashboardScreen(
         }
 
         item { Spacer(Modifier.height(76.dp)) }
+        }
     }
 }
 

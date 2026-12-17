@@ -236,9 +236,12 @@ object FuelioCsvConverter {
                         .toDoubleOrNull()
                         ?.takeIf { it > 0.0 }
 
+                    val detected = com.fuellog.app.data.model.CarCatalog.detectModelFromText(name, makeModel)
                     vehicle = Vehicle(
                         name = name,
-                        makeModel = makeModel,
+                        brand = detected?.brandId ?: make,
+                        modelKey = detected?.key ?: "",
+                        makeModel = makeModel.ifBlank { detected?.modelName.orEmpty() },
                         licensePlate = plate,
                         year = year,
                         fuelType = fuelType,

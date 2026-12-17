@@ -8,6 +8,8 @@ data class Vehicle(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
     val name: String,
+    val brand: String = "",
+    val modelKey: String = "",
     val makeModel: String = "",
     val licensePlate: String = "",
     val year: Int? = null,

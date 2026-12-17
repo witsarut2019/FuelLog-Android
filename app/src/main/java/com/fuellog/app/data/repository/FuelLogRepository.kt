@@ -95,6 +95,8 @@ class FuelLogRepository(
         val civicId = vehicleDao.insert(
             Vehicle(
                 name = "Honda Civic RS",
+                brand = "honda",
+                modelKey = "honda_civic",
                 makeModel = "Honda Civic 1.5 Turbo",
                 licensePlate = "กข 4521 กรุงเทพฯ",
                 year = 2023,
@@ -110,6 +112,8 @@ class FuelLogRepository(
         val fortunerId = vehicleDao.insert(
             Vehicle(
                 name = "Toyota Fortuner",
+                brand = "toyota",
+                modelKey = "toyota_fortuner",
                 makeModel = "Toyota Fortuner Legender 2.4",
                 licensePlate = "ขค 8890 กรุงเทพฯ",
                 year = 2022,
