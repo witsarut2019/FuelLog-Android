@@ -628,6 +628,8 @@ fun VehicleDialog(
             ?: availableModels.firstOrNull()
     }
     val previewBodyStyle = currentModelSpec?.bodyStyle ?: com.fuellog.app.data.model.CarBodyStyle.SEDAN
+    val previewImageRes = currentModelSpec?.imageRes
+        ?: com.fuellog.app.data.model.CarCatalog.imageResForBodyStyle(previewBodyStyle)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -652,18 +654,28 @@ fun VehicleDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                // Live 60fps Animated Car Model Preview Stage
+                // Live Real-Car Photorealistic Preview Stage
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(148.dp)
                         .clip(RoundedCornerShape(18.dp))
                 ) {
-                    com.fuellog.app.ui.components.AnimatedCarStage(
-                        bodyStyle = previewBodyStyle,
-                        carPaintColor = Color(selectedColor),
-                        alignRight = false,
+                    com.fuellog.app.ui.components.RealCarMotionStage(
+                        imageRes = previewImageRes,
+                        accentColor = Color(selectedColor),
                         modifier = Modifier.matchParentSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    0.0f to Color(0xFF0A1118).copy(alpha = 0.78f),
+                                    0.48f to Color(0xFF0A1118).copy(alpha = 0.25f),
+                                    1.0f to Color.Transparent
+                                )
+                            )
                     )
                     Column(
                         modifier = Modifier

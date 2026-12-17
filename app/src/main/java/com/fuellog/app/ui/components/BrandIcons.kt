@@ -1,10 +1,13 @@
 package com.fuellog.app.ui.components
 
-import androidx.compose.foundation.Canvas
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,17 +23,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fuellog.app.R
 import com.fuellog.app.data.model.ExpenseCategory
 import java.util.Locale
 
@@ -52,8 +54,20 @@ fun detectFuelBrand(stationName: String): FuelBrand {
     }
 }
 
+@DrawableRes
+private fun fuelBrandLogoRes(brand: FuelBrand): Int? = when (brand) {
+    FuelBrand.PTT -> R.drawable.logo_station_ptt
+    FuelBrand.BANGCHAK -> R.drawable.logo_station_bangchak
+    FuelBrand.CALTEX -> R.drawable.logo_station_caltex
+    FuelBrand.SHELL -> R.drawable.logo_station_shell
+    FuelBrand.PT -> R.drawable.logo_station_pt
+    FuelBrand.SUSCO -> R.drawable.logo_station_susco
+    FuelBrand.ESSO -> R.drawable.logo_station_esso
+    FuelBrand.GENERIC -> null
+}
+
 /**
- * Stylized Thai gas station brand emblem badge (PTT, Bangchak, Caltex, Shell, PT, SUSCO, Esso).
+ * Official Thai gas station brand logo badge (PTT, Bangchak, Caltex, Shell, PT, SUSCO, Esso).
  */
 @Composable
 fun FuelStationBadge(
@@ -61,249 +75,73 @@ fun FuelStationBadge(
     size: Dp = 42.dp
 ) {
     val brand = detectFuelBrand(stationName)
-    when (brand) {
-        FuelBrand.PTT -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF003B8E), Color(0xFF0284C7))
-                        )
-                    )
-                    .border(1.5.dp, Color(0xFFEF4444), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "PTT",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp
-                )
-            }
-        }
+    val logoRes = fuelBrandLogoRes(brand)
+    val cornerRadius = if (size <= 28.dp) 7.dp else 12.dp
 
-        FuelBrand.BANGCHAK -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF15803D), Color(0xFF65A30D))
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "BCP",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold
+    if (logoRes != null) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(Color.White)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(cornerRadius)
                 )
-            }
+                .padding(if (size <= 28.dp) 2.dp else 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = logoRes),
+                contentDescription = brand.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
         }
-
-        FuelBrand.CALTEX -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFC62828)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "★",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        lineHeight = 14.sp
-                    )
-                    Text(
-                        text = "CTX",
-                        color = Color.White,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 9.sp
-                    )
-                }
-            }
-        }
-
-        FuelBrand.SHELL -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFACC15))
-                    .border(2.dp, Color(0xFFDC2626), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "SHELL",
-                    color = Color(0xFFDC2626),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-
-        FuelBrand.PT -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF16A34A))
-                    .border(1.5.dp, Color(0xFFF97316), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "PT",
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-
-        FuelBrand.SUSCO -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF1D4ED8), Color(0xFFDC2626))
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "SUSCO",
-                    color = Color.White,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-
-        FuelBrand.ESSO -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White)
-                    .border(2.dp, Color(0xFFDC2626), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Esso",
-                    color = Color(0xFF1D4ED8),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-
-        FuelBrand.GENERIC -> {
-            Box(
-                modifier = Modifier
-                    .size(size)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.LocalGasStation,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(size * 0.52f)
-                )
-            }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.LocalGasStation,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(size * 0.52f)
+            )
         }
     }
 }
 
 /**
- * Authentic Thai Easy Pass (EXAT) badge:
- * Crisp white rounded card with iconic EXAT Blue (#0066B3) & Orange (#F37021) curved swoosh
- * and bold italic "Easy" (blue) + "Pass" (orange) wordmark.
+ * Official Thai Easy Pass / EXAT (การทางพิเศษแห่งประเทศไทย) logo badge.
  */
 @Composable
 fun EasyPassLogoBadge(size: Dp = 44.dp) {
-    val exatBlue = Color(0xFF0066B3)
-    val exatOrange = Color(0xFFF37021)
-    val isCompact = size <= 28.dp
-
+    val cornerRadius = if (size <= 28.dp) 7.dp else 12.dp
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(if (isCompact) 7.dp else 12.dp))
+            .clip(RoundedCornerShape(cornerRadius))
             .background(Color.White)
             .border(
                 width = 1.dp,
-                color = exatBlue.copy(alpha = 0.28f),
-                shape = RoundedCornerShape(if (isCompact) 7.dp else 12.dp)
-            ),
+                color = Color(0xFF0066B3).copy(alpha = 0.25f),
+                shape = RoundedCornerShape(cornerRadius)
+            )
+            .padding(if (size <= 28.dp) 2.dp else 3.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Iconic Blue + Orange curved expressway swoosh accent
-        Canvas(modifier = Modifier.size(size)) {
-            val w = this.size.width
-            val h = this.size.height
-
-            // Top-left to top-right vibrant orange dynamic swoosh
-            drawArc(
-                color = exatOrange,
-                startAngle = 205f,
-                sweepAngle = 115f,
-                useCenter = false,
-                topLeft = Offset(w * 0.12f, h * 0.08f),
-                size = Size(w * 0.76f, h * 0.42f),
-                style = Stroke(width = if (isCompact) 2.6f else 3.8f, cap = StrokeCap.Round)
-            )
-            // Bottom accent blue swoosh curve
-            drawArc(
-                color = exatBlue,
-                startAngle = 22f,
-                sweepAngle = 125f,
-                useCenter = false,
-                topLeft = Offset(w * 0.14f, h * 0.56f),
-                size = Size(w * 0.72f, h * 0.34f),
-                style = Stroke(width = if (isCompact) 2.2f else 3.2f, cap = StrokeCap.Round)
-            )
-        }
-
-        if (isCompact) {
-            Text(
-                text = "EP",
-                color = exatBlue,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-            )
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "Easy",
-                    color = exatBlue,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    lineHeight = 11.sp
-                )
-                Text(
-                    text = "Pass",
-                    color = exatOrange,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                    lineHeight = 10.sp
-                )
-            }
-        }
+        Image(
+            painter = painterResource(id = R.drawable.logo_thai_easypass),
+            contentDescription = "Thai Easy Pass (EXAT)",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 

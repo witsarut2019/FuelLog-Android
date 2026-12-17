@@ -53,7 +53,7 @@ import com.fuellog.app.domain.ComputedFuelLog
 import com.fuellog.app.domain.PeriodFilter
 import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.domain.VehicleSummary
-import com.fuellog.app.ui.components.AnimatedCarStage
+import com.fuellog.app.ui.components.RealCarMotionStage
 import com.fuellog.app.ui.components.CostBreakdownDonutCard
 import com.fuellog.app.ui.components.EasyPassLogoBadge
 import com.fuellog.app.ui.components.EmptyVehicleState
@@ -109,6 +109,7 @@ fun DashboardScreen(
         .take(5)
 
     val bodyStyle = CarCatalog.bodyStyleFor(activeVehicle)
+    val carImageRes = CarCatalog.imageResFor(activeVehicle)
     val brandInfo = CarCatalog.findBrand(activeVehicle.brand)
     val bodyLabel = if (strings.language == AppLanguage.TH) bodyStyle.thLabel else bodyStyle.enLabel
 
@@ -117,7 +118,7 @@ fun DashboardScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Minimal 60fps Animated Car Hero Stage
+        // 1. Minimal Real-Car Photorealistic Motion Hero Stage
         item {
             Box(
                 modifier = Modifier
@@ -126,11 +127,10 @@ fun DashboardScreen(
                     .clip(RoundedCornerShape(24.dp))
                     .clickable(onClick = onOpenVehicleSwitcher)
             ) {
-                // Live 60fps Animated Car matching exact body style & paint color
-                AnimatedCarStage(
-                    bodyStyle = bodyStyle,
-                    carPaintColor = Color(activeVehicle.colorHex),
-                    alignRight = true,
+                // Real photorealistic studio car photo with smooth cinematic Ken Burns motion
+                RealCarMotionStage(
+                    imageRes = carImageRes,
+                    accentColor = Color(activeVehicle.colorHex),
                     modifier = Modifier.matchParentSize()
                 )
 
