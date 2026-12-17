@@ -1,5 +1,6 @@
 package com.fuellog.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,8 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -36,10 +41,175 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fuellog.app.domain.MonthlyTrendPoint
 import com.fuellog.app.ui.i18n.LocalStrings
+import kotlin.math.roundToInt
 
+/**
+ * Donut chart card comparing Fuel Spend vs Other Car Expenses with centered total.
+ */
+@Composable
+fun CostBreakdownDonutCard(
+    totalFuelCost: Double,
+    totalOtherExpenses: Double,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+    val grandTotal = totalFuelCost + totalOtherExpenses
+    val fuelFrac = if (grandTotal > 0.0) (totalFuelCost / grandTotal).toFloat().coerceIn(0f, 1f) else 0f
+    val otherFrac = if (grandTotal > 0.0) (1f - fuelFrac).coerceIn(0f, 1f) else 0f
+    val fuelPct = (fuelFrac * 100f).roundToInt()
+    val otherPct = if (grandTotal > 0.0) (100 - fuelPct) else 0
+
+    val fuelColor = MaterialTheme.colorScheme.primary
+    val otherColor = MaterialTheme.colorScheme.secondary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Text(
+                text = strings.costBreakdown,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(110.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(110.dp)) {
+                        val strokeWidth = 14.dp.toPx()
+                        val pad = strokeWidth / 2f
+                        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                        val topLeft = Offset(pad, pad)
+
+                        // Track ring
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth)
+                        )
+
+                        if (grandTotal > 0.0) {
+                            val fuelSweep = fuelFrac * 360f
+                            val otherSweep = otherFrac * 360f
+                            val gap = if (fuelSweep > 8f && otherSweep > 8f) 4f else 0f
+
+                            if (fuelSweep > 0f) {
+                                drawArc(
+                                    color = fuelColor,
+                                    startAngle = -90f + gap / 2f,
+                                    sweepAngle = (fuelSweep - gap).coerceAtLeast(2f),
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                )
+                            }
+                            if (otherSweep > 0f) {
+                                drawArc(
+                                    color = otherColor,
+                                    startAngle = -90f + fuelSweep + gap / 2f,
+                                    sweepAngle = (otherSweep - gap).coerceAtLeast(2f),
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = strings.formatCurrency(grandTotal),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = strings.all,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(fuelColor)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.fuelSpend,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${strings.formatCurrency(totalFuelCost)} ($fuelPct%)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(otherColor)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.otherExpenses,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "${strings.formatCurrency(totalOtherExpenses)} ($otherPct%)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Smooth Cubic Bezier monthly fuel consumption trend line chart with interactive month selector.
+ */
 @Composable
 fun MonthlyConsumptionTrendCard(
     trends: List<MonthlyTrendPoint>,
@@ -52,11 +222,12 @@ fun MonthlyConsumptionTrendCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -67,12 +238,18 @@ fun MonthlyConsumptionTrendCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
-                Text(
-                    text = strings.unitKmPerLiter,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = strings.unitKmPerLiter,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
             }
 
             if (pointsWithConsumption.size < 2) {
@@ -91,14 +268,14 @@ fun MonthlyConsumptionTrendCard(
             val safeIndex = selectedIndex.coerceIn(0, pointsWithConsumption.lastIndex)
             val selectedPoint = pointsWithConsumption[safeIndex]
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             // Selected Month Highlight Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -106,13 +283,13 @@ fun MonthlyConsumptionTrendCard(
                 Column {
                     Text(
                         text = selectedPoint.label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "${strings.formatDecimal(selectedPoint.avgKmPerLiter ?: 0.0, 2)} ${strings.unitKmPerLiter}",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -132,7 +309,6 @@ fun MonthlyConsumptionTrendCard(
 
             Spacer(Modifier.height(14.dp))
 
-            // Canvas Line Chart
             val values = pointsWithConsumption.map { it.avgKmPerLiter!! }
             val rawMin = values.min()
             val rawMax = values.max()
@@ -142,11 +318,10 @@ fun MonthlyConsumptionTrendCard(
             val range = (maxVal - minVal).coerceAtLeast(1.0)
 
             val lineColor = MaterialTheme.colorScheme.primary
-            val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
             val surfaceColor = MaterialTheme.colorScheme.surface
 
             Row(modifier = Modifier.fillMaxWidth()) {
-                // Y-axis Labels
                 Column(
                     modifier = Modifier
                         .height(150.dp)
@@ -170,7 +345,6 @@ fun MonthlyConsumptionTrendCard(
                     )
                 }
 
-                // Chart Canvas
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
@@ -179,11 +353,11 @@ fun MonthlyConsumptionTrendCard(
                     val w = size.width
                     val h = size.height
                     val horizontalPad = 14f
-                    val verticalPad = 12f
+                    val verticalPad = 14f
                     val chartW = (w - horizontalPad * 2).coerceAtLeast(1f)
                     val chartH = (h - verticalPad * 2).coerceAtLeast(1f)
+                    val baselineY = verticalPad + chartH
 
-                    // Horizontal dashed gridlines
                     val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
                     listOf(0f, 0.5f, 1f).forEach { frac ->
                         val y = verticalPad + chartH * frac
@@ -207,11 +381,21 @@ fun MonthlyConsumptionTrendCard(
                         Offset(x, y)
                     }
 
-                    // Area gradient under curve
+                    // Smooth Cubic Bezier Path
+                    val linePath = Path().apply {
+                        moveTo(coords.first().x, coords.first().y)
+                        for (i in 0 until coords.size - 1) {
+                            val p0 = coords[i]
+                            val p1 = coords[i + 1]
+                            val ctrlX = (p0.x + p1.x) / 2f
+                            cubicTo(ctrlX, p0.y, ctrlX, p1.y, p1.x, p1.y)
+                        }
+                    }
+
                     val fillPath = Path().apply {
-                        moveTo(coords.first().x, verticalPad + chartH)
-                        coords.forEach { lineTo(it.x, it.y) }
-                        lineTo(coords.last().x, verticalPad + chartH)
+                        addPath(linePath)
+                        lineTo(coords.last().x, baselineY)
+                        lineTo(coords.first().x, baselineY)
                         close()
                     }
                     drawPath(
@@ -222,45 +406,47 @@ fun MonthlyConsumptionTrendCard(
                                 Color.Transparent
                             ),
                             startY = verticalPad,
-                            endY = verticalPad + chartH
+                            endY = baselineY
                         )
                     )
 
-                    // Main trend line
-                    val linePath = Path().apply {
-                        moveTo(coords.first().x, coords.first().y)
-                        for (i in 1 until coords.size) {
-                            lineTo(coords[i].x, coords[i].y)
-                        }
-                    }
+                    // Vertical indicator line for selected point
+                    val selCoord = coords[safeIndex]
+                    drawLine(
+                        color = lineColor.copy(alpha = 0.45f),
+                        start = Offset(selCoord.x, selCoord.y),
+                        end = Offset(selCoord.x, baselineY),
+                        strokeWidth = 2f,
+                        pathEffect = dashEffect
+                    )
+
                     drawPath(
                         path = linePath,
                         color = lineColor,
                         style = Stroke(
-                            width = 5f,
+                            width = 5.5f,
                             cap = StrokeCap.Round,
                             join = StrokeJoin.Round
                         )
                     )
 
-                    // Points
                     coords.forEachIndexed { idx, offset ->
                         val isSelected = idx == safeIndex
                         if (isSelected) {
                             drawCircle(
                                 color = lineColor.copy(alpha = 0.22f),
-                                radius = 15f,
+                                radius = 16f,
                                 center = offset
                             )
                         }
                         drawCircle(
                             color = surfaceColor,
-                            radius = if (isSelected) 9f else 6.5f,
+                            radius = if (isSelected) 9.5f else 6.5f,
                             center = offset
                         )
                         drawCircle(
                             color = lineColor,
-                            radius = if (isSelected) 6.5f else 4.5f,
+                            radius = if (isSelected) 6.5f else 4.2f,
                             center = offset
                         )
                     }
@@ -269,21 +455,18 @@ fun MonthlyConsumptionTrendCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // Interactive Month Selector Pills
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(pointsWithConsumption) { idx, pt ->
                     val isSelected = idx == safeIndex
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                         modifier = Modifier.clickable { selectedIndex = idx }
                     ) {
                         Text(
                             text = pt.label,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
@@ -314,23 +497,24 @@ fun MonthlySpendBarChartCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Text(
                 text = strings.monthlySpendChartTitle,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -338,13 +522,13 @@ fun MonthlySpendBarChartCard(
                 Column {
                     Text(
                         text = selected.label,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = strings.formatCurrency(selected.totalFuelCost + selected.totalOtherCost),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -371,14 +555,14 @@ fun MonthlySpendBarChartCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp),
+                    .height(124.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 recentTrends.forEachIndexed { idx, pt ->
                     val isSelected = idx == safeIndex
                     val total = pt.totalFuelCost + pt.totalOtherCost
-                    val totalFrac = (total / maxTotal).toFloat().coerceIn(0.06f, 1f)
+                    val totalFrac = (total / maxTotal).toFloat().coerceIn(0.08f, 1f)
                     val fuelFrac = if (total > 0.0) (pt.totalFuelCost / total).toFloat() else 0f
                     val otherFrac = (1f - fuelFrac).coerceAtLeast(0f)
 
@@ -393,7 +577,7 @@ fun MonthlySpendBarChartCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height((96.dp * totalFrac).coerceAtLeast(8.dp))
-                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)),
+                                .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp)),
                             contentAlignment = Alignment.BottomCenter
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -402,7 +586,7 @@ fun MonthlySpendBarChartCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .weight(otherFrac)
-                                            .background(if (isSelected) otherColor else otherColor.copy(alpha = 0.55f))
+                                            .background(if (isSelected) otherColor else otherColor.copy(alpha = 0.45f))
                                     )
                                 }
                                 if (fuelFrac > 0.01f) {
@@ -410,12 +594,12 @@ fun MonthlySpendBarChartCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .weight(fuelFrac)
-                                            .background(if (isSelected) fuelColor else fuelColor.copy(alpha = 0.6f))
+                                            .background(if (isSelected) fuelColor else fuelColor.copy(alpha = 0.5f))
                                     )
                                 }
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(5.dp))
                         Text(
                             text = pt.label.substringBefore(" "),
                             style = MaterialTheme.typography.labelSmall,
@@ -429,4 +613,3 @@ fun MonthlySpendBarChartCard(
         }
     }
 }
-

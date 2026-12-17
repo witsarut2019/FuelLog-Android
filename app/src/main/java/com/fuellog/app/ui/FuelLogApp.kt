@@ -4,7 +4,15 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
@@ -18,16 +26,17 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -37,10 +46,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fuellog.app.data.local.AppLanguage
@@ -149,30 +162,80 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                 topBar = {
                     TopAppBar(
                         title = {
-                            val title = when (currentTab) {
-                                MainTab.DASHBOARD -> strings.appName
-                                MainTab.FUEL -> strings.fuelLogsTitle
-                                MainTab.EXPENSES -> strings.expensesTitle
-                                MainTab.REMINDERS -> strings.remindersTitle
-                                MainTab.VEHICLES -> strings.vehiclesAndSettingsTitle
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (currentTab == MainTab.DASHBOARD) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.LocalGasStation,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                val title = when (currentTab) {
+                                    MainTab.DASHBOARD -> strings.appName
+                                    MainTab.FUEL -> strings.fuelLogsTitle
+                                    MainTab.EXPENSES -> strings.expensesTitle
+                                    MainTab.REMINDERS -> strings.remindersTitle
+                                    MainTab.VEHICLES -> strings.vehiclesAndSettingsTitle
+                                }
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            Text(title, fontWeight = FontWeight.Bold, maxLines = 1)
                         },
                         actions = {
                             if (state.activeVehicle != null && currentTab != MainTab.VEHICLES) {
-                                TextButton(onClick = { showVehicleSwitcher = true }) {
-                                    Text(
-                                        text = state.activeVehicle!!.name,
-                                        maxLines = 1,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = strings.selectVehicle)
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    onClick = { showVehicleSwitcher = true },
+                                    modifier = Modifier.padding(end = 6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.DirectionsCar,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = state.activeVehicle!!.name,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Filled.KeyboardArrowDown,
+                                            contentDescription = strings.selectVehicle,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.padding(end = 10.dp),
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.padding(end = 12.dp),
                                 onClick = {
                                     val next = if (state.language == AppLanguage.TH) AppLanguage.EN else AppLanguage.TH
                                     viewModel.setLanguage(next)
@@ -193,40 +256,61 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                     )
                 },
                 bottomBar = {
-                    NavigationBar {
-                        MainTab.entries.forEach { tab ->
-                            val label = when (tab) {
-                                MainTab.DASHBOARD -> strings.navDashboard
-                                MainTab.FUEL -> strings.navFuel
-                                MainTab.EXPENSES -> strings.navExpenses
-                                MainTab.REMINDERS -> strings.navReminders
-                                MainTab.VEHICLES -> strings.navVehicles
-                            }
-                            NavigationBarItem(
-                                selected = currentTab == tab,
-                                onClick = {
-                                    currentTab = tab
-                                    if (tab == MainTab.REMINDERS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                },
-                                icon = {
-                                    if (tab == MainTab.REMINDERS && state.urgentReminderCount > 0) {
-                                        BadgedBox(
-                                            badge = {
-                                                Badge {
-                                                    Text(state.urgentReminderCount.toString())
+                    Column {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                            thickness = 0.8.dp
+                        )
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 0.dp
+                        ) {
+                            MainTab.entries.forEach { tab ->
+                                val label = when (tab) {
+                                    MainTab.DASHBOARD -> strings.navDashboard
+                                    MainTab.FUEL -> strings.navFuel
+                                    MainTab.EXPENSES -> strings.navExpenses
+                                    MainTab.REMINDERS -> strings.navReminders
+                                    MainTab.VEHICLES -> strings.navVehicles
+                                }
+                                NavigationBarItem(
+                                    selected = currentTab == tab,
+                                    onClick = {
+                                        currentTab = tab
+                                        if (tab == MainTab.REMINDERS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    },
+                                    icon = {
+                                        if (tab == MainTab.REMINDERS && state.urgentReminderCount > 0) {
+                                            BadgedBox(
+                                                badge = {
+                                                    Badge {
+                                                        Text(state.urgentReminderCount.toString())
+                                                    }
                                                 }
+                                            ) {
+                                                Icon(tab.icon, contentDescription = label)
                                             }
-                                        ) {
+                                        } else {
                                             Icon(tab.icon, contentDescription = label)
                                         }
-                                    } else {
-                                        Icon(tab.icon, contentDescription = label)
-                                    }
-                                },
-                                label = { Text(label, maxLines = 1) }
-                            )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (currentTab == tab) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                                    )
+                                )
+                            }
                         }
                     }
                 },
@@ -330,6 +414,10 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             onQuickAddExpense = {
                                 editingExpenseEntry = null
                                 showExpenseDialog = true
+                            },
+                            onQuickAddReminder = {
+                                editingReminder = null
+                                showReminderDialog = true
                             },
                             onOpenFuelTab = { currentTab = MainTab.FUEL },
                             onOpenExpensesTab = { currentTab = MainTab.EXPENSES },
