@@ -30,5 +30,7 @@ data class FuelEntry(
     val isFullTank: Boolean = true,
     val isMissedPrevious: Boolean = false,
     val stationName: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )

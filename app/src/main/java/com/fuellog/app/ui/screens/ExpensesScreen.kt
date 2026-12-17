@@ -28,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -291,6 +292,33 @@ private fun ExpenseCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                if (entry.latitude != null && entry.longitude != null) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val isTh = strings.language == com.fuellog.app.data.local.AppLanguage.TH
+                    Spacer(Modifier.height(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                com.fuellog.app.ui.components.openLocationInMaps(
+                                    context = context,
+                                    latitude = entry.latitude,
+                                    longitude = entry.longitude,
+                                    label = entry.vendor.ifBlank { entry.title }
+                                )
+                            }
+                    ) {
+                        Text(
+                            text = if (isTh) "📍 ดูแผนที่" else "📍 Map",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
             Column(horizontalAlignment = Alignment.End) {

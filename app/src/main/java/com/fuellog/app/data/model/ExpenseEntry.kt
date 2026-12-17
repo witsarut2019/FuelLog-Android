@@ -27,5 +27,7 @@ data class ExpenseEntry(
     val amount: Double,
     val odometerKm: Double? = null,
     val vendor: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )

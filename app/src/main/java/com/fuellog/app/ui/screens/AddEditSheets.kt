@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,8 +33,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -63,6 +67,7 @@ import com.fuellog.app.data.model.Vehicle
 import com.fuellog.app.domain.OdometerIssueSeverity
 import com.fuellog.app.domain.OdometerValidationIssue
 import com.fuellog.app.domain.OdometerValidator
+import com.fuellog.app.ui.components.LocationPickerDialog
 import com.fuellog.app.ui.components.VehicleColorPalette
 import com.fuellog.app.ui.components.categoryIcon
 import com.fuellog.app.ui.i18n.LocalStrings
@@ -70,6 +75,72 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
+
+@Composable
+private fun LocationPickerRow(
+    latitude: Double?,
+    longitude: Double?,
+    isTh: Boolean,
+    isFuelStation: Boolean,
+    onOpenMap: () -> Unit,
+    onClearLocation: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(
+            onClick = onOpenMap,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Filled.LocationOn,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = if (latitude != null && longitude != null) {
+                    if (isTh) "เปลี่ยนตำแหน่งบนแผนที่ / GPS" else "Change Map / GPS Location"
+                } else if (isFuelStation) {
+                    if (isTh) "เลือกปั๊มน้ำมันจากแผนที่ / GPS" else "Pick Gas Station on Map / GPS"
+                } else {
+                    if (isTh) "ปักหมุดสถานที่บนแผนที่ / GPS" else "Pin Location on Map / GPS"
+                },
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+
+        if (latitude != null && longitude != null) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "📍 %.5f, %.5f", latitude, longitude),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    IconButton(onClick = onClearLocation, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 private fun mergePickedDateWithTime(pickedUtcMillis: Long, referenceMillis: Long): Long {
     val zone = ZoneId.systemDefault()
@@ -201,12 +272,31 @@ fun FuelEntryDialog(
     var isFullTank by remember { mutableStateOf(existing?.isFullTank ?: true) }
     var isMissedPrevious by remember { mutableStateOf(existing?.isMissedPrevious ?: false) }
     var stationName by remember { mutableStateOf(existing?.stationName ?: "") }
+    var latitude by remember { mutableStateOf(existing?.latitude) }
+    var longitude by remember { mutableStateOf(existing?.longitude) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var showFuelDropdown by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showLocationPicker by remember { mutableStateOf(false) }
     var pendingConfirmEntry by remember { mutableStateOf<FuelEntry?>(null) }
+
+    if (showLocationPicker) {
+        LocationPickerDialog(
+            initialName = stationName,
+            initialLatitude = latitude,
+            initialLongitude = longitude,
+            isFuelStationMode = true,
+            onConfirm = { picked ->
+                if (picked.name.isNotBlank()) stationName = picked.name
+                latitude = picked.latitude
+                longitude = picked.longitude
+                showLocationPicker = false
+            },
+            onDismiss = { showLocationPicker = false }
+        )
+    }
 
     val parsedOdo = odometerText.toDoubleOrNull()
     val odometerIssue = remember(parsedOdo, timestamp, existingFuelEntries, vehicle.initialOdometerKm, existing?.id, isMissedPrevious) {
@@ -444,6 +534,18 @@ fun FuelEntryDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                LocationPickerRow(
+                    latitude = latitude,
+                    longitude = longitude,
+                    isTh = isTh,
+                    isFuelStation = true,
+                    onOpenMap = { showLocationPicker = true },
+                    onClearLocation = {
+                        latitude = null
+                        longitude = null
+                    }
+                )
+
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -491,7 +593,9 @@ fun FuelEntryDialog(
                             isFullTank = isFullTank,
                             isMissedPrevious = isMissedPrevious,
                             stationName = stationName.trim(),
-                            notes = notes.trim()
+                            notes = notes.trim(),
+                            latitude = latitude,
+                            longitude = longitude
                         )
                         if (odometerIssue != null) {
                             pendingConfirmEntry = entry
@@ -527,12 +631,31 @@ fun ExpenseEntryDialog(
     var amountText by remember(existing) { mutableStateOf(existing?.amount?.let { formatNumInput(it) } ?: "") }
     var odometerText by remember(existing) { mutableStateOf(existing?.odometerKm?.let { formatNumInput(it) } ?: "") }
     var vendor by remember(existing) { mutableStateOf(existing?.vendor ?: "") }
+    var latitude by remember(existing) { mutableStateOf(existing?.latitude) }
+    var longitude by remember(existing) { mutableStateOf(existing?.longitude) }
     var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var showCategoryDropdown by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showLocationPicker by remember { mutableStateOf(false) }
     var pendingConfirmExpense by remember { mutableStateOf<ExpenseEntry?>(null) }
+
+    if (showLocationPicker) {
+        LocationPickerDialog(
+            initialName = vendor,
+            initialLatitude = latitude,
+            initialLongitude = longitude,
+            isFuelStationMode = false,
+            onConfirm = { picked ->
+                if (picked.name.isNotBlank()) vendor = picked.name
+                latitude = picked.latitude
+                longitude = picked.longitude
+                showLocationPicker = false
+            },
+            onDismiss = { showLocationPicker = false }
+        )
+    }
 
     val parsedExpenseOdo = odometerText.toDoubleOrNull()
     val expenseOdometerIssue = remember(parsedExpenseOdo, timestamp, existingFuelEntries, vehicleInitialOdometerKm) {
@@ -694,6 +817,18 @@ fun ExpenseEntryDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                LocationPickerRow(
+                    latitude = latitude,
+                    longitude = longitude,
+                    isTh = isTh,
+                    isFuelStation = false,
+                    onOpenMap = { showLocationPicker = true },
+                    onClearLocation = {
+                        latitude = null
+                        longitude = null
+                    }
+                )
+
                 OutlinedTextField(
                     value = odometerText,
                     onValueChange = { odometerText = filterDecimal(it) },
@@ -741,7 +876,9 @@ fun ExpenseEntryDialog(
                             amount = amount,
                             odometerKm = odometerText.toDoubleOrNull(),
                             vendor = vendor.trim(),
-                            notes = notes.trim()
+                            notes = notes.trim(),
+                            latitude = latitude,
+                            longitude = longitude
                         )
                         if (expenseOdometerIssue != null) {
                             pendingConfirmExpense = entry

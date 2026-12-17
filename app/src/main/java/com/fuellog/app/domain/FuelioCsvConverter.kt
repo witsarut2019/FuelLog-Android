@@ -117,8 +117,8 @@ object FuelioCsvConverter {
                     if (e.isFullTank) "1" else "0",
                     formatNum(e.totalCost, 2),
                     computed.kmPerLiter?.let { formatNum(it, 2) } ?: "",
-                    "0.0",
-                    "0.0",
+                    e.latitude?.let { formatNum(it, 6) } ?: "0.0",
+                    e.longitude?.let { formatNum(it, 6) } ?: "0.0",
                     e.stationName,
                     e.notes,
                     if (e.isMissedPrevious) "1" else "0",
@@ -275,6 +275,10 @@ object FuelioCsvConverter {
                         .let { it.isEmpty() || it == "1" || it.equals("true", true) }
                     val rawTotal = col("Price (optional)", "Price", fallbackIdx = 4)
                         .replace(",", "").toDoubleOrNull()
+                    val rawLat = col("latitude (optional)", "latitude", fallbackIdx = 6)
+                        .replace(",", "").toDoubleOrNull()?.takeIf { it != 0.0 }
+                    val rawLng = col("longitude (optional)", "longitude", fallbackIdx = 7)
+                        .replace(",", "").toDoubleOrNull()?.takeIf { it != 0.0 }
                     val station = col("City (optional)", "City", fallbackIdx = 8)
                     val notes = col("Notes (optional)", "Notes", fallbackIdx = 9)
                     val isMissed = col("Missed", fallbackIdx = 10)
@@ -306,7 +310,9 @@ object FuelioCsvConverter {
                             isFullTank = isFull,
                             isMissedPrevious = isMissed,
                             stationName = station,
-                            notes = notes
+                            notes = notes,
+                            latitude = rawLat,
+                            longitude = rawLng
                         )
                     )
                 }
