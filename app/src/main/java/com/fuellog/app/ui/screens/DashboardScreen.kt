@@ -310,16 +310,25 @@ fun DashboardScreen(
 
         // 5. Tidy 2x2 Minimal Metrics Grid
         item {
+            val isEvVehicle = activeVehicle.fuelType.isElectric
+            val effUnit = if (isEvVehicle) {
+                if (strings.language == AppLanguage.TH) "กม./kWh" else "km/kWh"
+            } else strings.unitKmPerLiter
+            val per100Unit = if (isEvVehicle) {
+                if (strings.language == AppLanguage.TH) "kWh/100 กม." else "kWh/100km"
+            } else strings.unitLPer100Km
+            val volUnit = if (isEvVehicle) "kWh" else strings.unitLiter
+
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val avgKmLText = summary.avgKmPerLiter?.let {
-                        "${strings.formatDecimal(it, 2)} ${strings.unitKmPerLiter}"
+                        "${strings.formatDecimal(it, 2)} $effUnit"
                     } ?: "—"
                     val avgL100Text = summary.avgLitersPer100Km?.let {
-                        "${strings.formatDecimal(it, 2)} ${strings.unitLPer100Km}"
+                        "${strings.formatDecimal(it, 2)} $per100Unit"
                     }
                     StatCard(
                         title = strings.avgConsumption,
@@ -353,7 +362,7 @@ fun DashboardScreen(
                     StatCard(
                         title = strings.totalDistance,
                         value = strings.formatOdometer(summary.totalDistanceKm),
-                        subtitle = "${strings.formatDecimal(summary.totalLiters, 1)} ${strings.unitLiter} (${summary.fuelFillCount})",
+                        subtitle = "${strings.formatDecimal(summary.totalLiters, 1)} $volUnit (${summary.fuelFillCount})",
                         accentColor = Color(0xFF0284C7),
                         icon = Icons.Filled.Route,
                         modifier = Modifier.weight(1f)
@@ -453,6 +462,16 @@ fun DashboardScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // 9b. Efficiency Comparison by Station & Fuel Type
+        if (fuelLogs.any { it.kmPerLiter != null }) {
+            item {
+                com.fuellog.app.ui.components.StationFuelComparisonCard(
+                    fuelLogs = fuelLogs,
+                    isEvVehicle = activeVehicle.fuelType.isElectric
+                )
             }
         }
 

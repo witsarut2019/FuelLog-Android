@@ -29,5 +29,6 @@ data class ExpenseEntry(
     val vendor: String = "",
     val notes: String = "",
     val latitude: Double? = null,
-    val longitude: Double? = null
+    val longitude: Double? = null,
+    val receiptPhotoPath: String? = null
 )

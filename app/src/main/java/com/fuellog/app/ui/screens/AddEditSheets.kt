@@ -274,6 +274,7 @@ fun FuelEntryDialog(
     var stationName by remember { mutableStateOf(existing?.stationName ?: "") }
     var latitude by remember { mutableStateOf(existing?.latitude) }
     var longitude by remember { mutableStateOf(existing?.longitude) }
+    var receiptPhotoPath by remember { mutableStateOf(existing?.receiptPhotoPath) }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -407,7 +408,8 @@ fun FuelEntryDialog(
                     OdometerAlertBanner(issue = issue, isTh = isTh)
                 }
 
-                // Liters & Price/L (auto-calculates Total)
+                // Liters / kWh & Price/Unit (auto-calculates Total)
+                val isEv = fuelType.isElectric
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -425,7 +427,13 @@ fun FuelEntryDialog(
                                 pricePerLiterText = formatNumInput(t / l)
                             }
                         },
-                        label = { Text(strings.litersLabel) },
+                        label = {
+                            Text(
+                                if (isEv) {
+                                    if (isTh) "พลังงาน (kWh)" else "Energy (kWh)"
+                                } else strings.litersLabel
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -443,7 +451,13 @@ fun FuelEntryDialog(
                                 litersText = formatNumInput(t / p)
                             }
                         },
-                        label = { Text(strings.pricePerLiterLabel) },
+                        label = {
+                            Text(
+                                if (isEv) {
+                                    if (isTh) "บาท / kWh" else "Price / kWh"
+                                } else strings.pricePerLiterLabel
+                            )
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -524,6 +538,43 @@ fun FuelEntryDialog(
                     Switch(checked = isMissedPrevious, onCheckedChange = { isMissedPrevious = it })
                 }
 
+                // Quick Thai Gas Station Chips (1-tap selection with official logos)
+                val quickStations = remember(isTh) {
+                    listOf(
+                        if (isTh) "PTT ปตท." else "PTT Station",
+                        if (isTh) "บางจาก" else "Bangchak",
+                        if (isTh) "เชลล์" else "Shell",
+                        if (isTh) "คาลเท็กซ์" else "Caltex",
+                        "PT",
+                        "SUSCO",
+                        "Esso"
+                    )
+                }
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(quickStations.size) { idx ->
+                        val stName = quickStations[idx]
+                        val isSelected = stationName.equals(stName, ignoreCase = true)
+                        androidx.compose.material3.FilterChip(
+                            selected = isSelected,
+                            onClick = { stationName = stName },
+                            leadingIcon = {
+                                com.fuellog.app.ui.components.FuelStationBadge(
+                                    stationName = stName,
+                                    size = 20.dp
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = stName,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                    }
+                }
+
                 // Station & Notes
                 OutlinedTextField(
                     value = stationName,
@@ -544,6 +595,13 @@ fun FuelEntryDialog(
                         latitude = null
                         longitude = null
                     }
+                )
+
+                com.fuellog.app.ui.components.ReceiptAttachmentRow(
+                    photoPath = receiptPhotoPath,
+                    isTh = isTh,
+                    onPhotoPicked = { receiptPhotoPath = it },
+                    onRemovePhoto = { receiptPhotoPath = null }
                 )
 
                 OutlinedTextField(
@@ -595,7 +653,8 @@ fun FuelEntryDialog(
                             stationName = stationName.trim(),
                             notes = notes.trim(),
                             latitude = latitude,
-                            longitude = longitude
+                            longitude = longitude,
+                            receiptPhotoPath = receiptPhotoPath
                         )
                         if (odometerIssue != null) {
                             pendingConfirmEntry = entry
@@ -633,6 +692,7 @@ fun ExpenseEntryDialog(
     var vendor by remember(existing) { mutableStateOf(existing?.vendor ?: "") }
     var latitude by remember(existing) { mutableStateOf(existing?.latitude) }
     var longitude by remember(existing) { mutableStateOf(existing?.longitude) }
+    var receiptPhotoPath by remember(existing) { mutableStateOf(existing?.receiptPhotoPath) }
     var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -829,6 +889,13 @@ fun ExpenseEntryDialog(
                     }
                 )
 
+                com.fuellog.app.ui.components.ReceiptAttachmentRow(
+                    photoPath = receiptPhotoPath,
+                    isTh = isTh,
+                    onPhotoPicked = { receiptPhotoPath = it },
+                    onRemovePhoto = { receiptPhotoPath = null }
+                )
+
                 OutlinedTextField(
                     value = odometerText,
                     onValueChange = { odometerText = filterDecimal(it) },
@@ -878,7 +945,8 @@ fun ExpenseEntryDialog(
                             vendor = vendor.trim(),
                             notes = notes.trim(),
                             latitude = latitude,
-                            longitude = longitude
+                            longitude = longitude,
+                            receiptPhotoPath = receiptPhotoPath
                         )
                         if (expenseOdometerIssue != null) {
                             pendingConfirmExpense = entry

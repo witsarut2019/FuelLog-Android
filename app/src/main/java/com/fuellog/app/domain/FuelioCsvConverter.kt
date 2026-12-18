@@ -392,6 +392,7 @@ object FuelioCsvConverter {
         FuelType.LPG -> "301"
         FuelType.NGV -> "401"
         FuelType.HYBRID -> "501"
+        FuelType.EV -> "502"
     }
 
     private fun toFuelioCostTypeId(category: ExpenseCategory): Int = when (category) {
@@ -438,6 +439,7 @@ object FuelioCsvConverter {
                 300, 301 -> FuelType.LPG
                 400, 401 -> FuelType.NGV
                 500, 501 -> FuelType.HYBRID
+                502 -> FuelType.EV
                 in 101..199 -> FuelType.GASOHOL_95
                 in 203..299 -> FuelType.DIESEL_B7
                 else -> default
@@ -452,6 +454,7 @@ object FuelioCsvConverter {
 
         val lower = trimmed.lowercase(Locale.US)
         return when {
+            lower.contains("ev") || lower.contains("electric") || lower.contains("ไฟฟ้า") -> FuelType.EV
             lower.contains("diesel") || lower.contains("ดีเซล") -> FuelType.DIESEL_B7
             lower.contains("e20") -> FuelType.E20
             lower.contains("e85") -> FuelType.E85

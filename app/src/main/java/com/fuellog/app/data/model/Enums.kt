@@ -10,7 +10,10 @@ enum class FuelType(val thLabel: String, val enLabel: String) {
     DIESEL_PREMIUM("ดีเซลพรีเมียม", "Premium Diesel"),
     LPG("แก๊ส LPG", "LPG"),
     NGV("แก๊ส NGV", "NGV"),
-    HYBRID("ไฮบริด", "Hybrid")
+    HYBRID("ไฮบริด", "Hybrid"),
+    EV("ไฟฟ้า (EV)", "Electric (EV)");
+
+    val isElectric: Boolean get() = this == EV
 }
 
 enum class ExpenseCategory(val thLabel: String, val enLabel: String, val colorHex: Long) {

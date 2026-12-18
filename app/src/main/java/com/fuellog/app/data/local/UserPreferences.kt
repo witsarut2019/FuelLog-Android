@@ -3,6 +3,7 @@ package com.fuellog.app.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -22,11 +23,24 @@ enum class AppLanguage(val code: String) {
     }
 }
 
+enum class AppThemeMode(val code: String) {
+    SYSTEM("system"),
+    LIGHT("light"),
+    DARK("dark");
+
+    companion object {
+        fun fromCode(code: String?): AppThemeMode =
+            entries.firstOrNull { it.code == code } ?: SYSTEM
+    }
+}
+
 class UserPreferences(private val context: Context) {
 
     private object Keys {
         val SELECTED_VEHICLE_ID = longPreferencesKey("selected_vehicle_id")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
     }
 
     val selectedVehicleId: Flow<Long?> = context.dataStore.data.map { prefs ->
@@ -35,6 +49,14 @@ class UserPreferences(private val context: Context) {
 
     val language: Flow<AppLanguage> = context.dataStore.data.map { prefs ->
         AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE])
+    }
+
+    val themeMode: Flow<AppThemeMode> = context.dataStore.data.map { prefs ->
+        AppThemeMode.fromCode(prefs[Keys.THEME_MODE])
+    }
+
+    val appLockEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.APP_LOCK_ENABLED] ?: false
     }
 
     suspend fun setSelectedVehicleId(vehicleId: Long?) {
@@ -50,6 +72,18 @@ class UserPreferences(private val context: Context) {
     suspend fun setLanguage(language: AppLanguage) {
         context.dataStore.edit { prefs ->
             prefs[Keys.APP_LANGUAGE] = language.code
+        }
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = mode.code
+        }
+    }
+
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.APP_LOCK_ENABLED] = enabled
         }
     }
 }

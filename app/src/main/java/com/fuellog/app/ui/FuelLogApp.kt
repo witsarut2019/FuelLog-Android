@@ -223,7 +223,129 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
         }
     }
 
-    FuelLogTheme {
+    // PDF Summary Report SAF launcher (runs on Dispatchers.IO)
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val vehicle = state.activeVehicle ?: return@rememberLauncherForActivityResult
+        val isTh = state.language == AppLanguage.TH
+        val locale = if (isTh) java.util.Locale("th", "TH") else java.util.Locale.ENGLISH
+        val periodLabel = state.periodFilter.formattedRangeLabel(locale)
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        com.fuellog.app.domain.PdfReportGenerator.writeReportPdf(
+                            outputStream = out,
+                            vehicle = vehicle,
+                            periodLabel = periodLabel,
+                            summary = state.summary,
+                            fuelLogs = state.computedFuelLogs,
+                            expenses = state.expenses,
+                            isTh = isTh
+                        )
+                    }
+                }.isSuccess
+            }
+            snackbarHostState.showSnackbar(
+                if (ok) {
+                    if (isTh) "ส่งออกรายงาน PDF สำเร็จ" else "PDF report exported"
+                } else {
+                    if (isTh) "ไม่สามารถส่งออก PDF ได้" else "Failed to export PDF"
+                }
+            )
+        }
+    }
+
+    // Full App JSON Backup Export SAF launcher
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val isTh = state.language == AppLanguage.TH
+        scope.launch {
+            val json = viewModel.buildFullBackupJson()
+            if (json == null) {
+                snackbarHostState.showSnackbar(if (isTh) "ยังไม่มีข้อมูลสำหรับสำรอง" else "No data to backup")
+                return@launch
+            }
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    }
+                }.isSuccess
+            }
+            snackbarHostState.showSnackbar(
+                if (ok) {
+                    if (isTh) "สำรองข้อมูลทั้งแอปสำเร็จ" else "Full backup saved"
+                } else {
+                    if (isTh) "สำรองข้อมูลไม่สำเร็จ" else "Backup failed"
+                }
+            )
+        }
+    }
+
+    // Full App JSON Backup Restore SAF launcher (10 MB guard)
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val isTh = state.language == AppLanguage.TH
+        scope.launch {
+            val maxBytes = 10 * 1024 * 1024
+            val content = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val buffer = ByteArray(8192)
+                        val out = java.io.ByteArrayOutputStream()
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            total += read
+                            if (total > maxBytes) return@use null
+                            out.write(buffer, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }.getOrNull()
+            }
+            if (content.isNullOrBlank()) {
+                snackbarHostState.showSnackbar(if (isTh) "ไฟล์สำรองไม่ถูกต้อง" else "Invalid backup file")
+                return@launch
+            }
+            viewModel.restoreFullBackupJson(content) { ok ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        if (ok) {
+                            if (isTh) "กู้คืนข้อมูลทั้งหมดสำเร็จ" else "Full backup restored"
+                        } else {
+                            if (isTh) "ไม่สามารถกู้คืนไฟล์สำรองได้" else "Failed to restore backup"
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    val isDarkTheme = when (state.themeMode) {
+        com.fuellog.app.data.local.AppThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+        com.fuellog.app.data.local.AppThemeMode.LIGHT -> false
+        com.fuellog.app.data.local.AppThemeMode.DARK -> true
+    }
+
+    var isAppUnlocked by remember { mutableStateOf(false) }
+
+    FuelLogTheme(darkTheme = isDarkTheme) {
+        if (state.appLockEnabled && !isAppUnlocked) {
+            com.fuellog.app.ui.components.AppLockGate(
+                isTh = state.language == AppLanguage.TH,
+                onUnlocked = { isAppUnlocked = true }
+            )
+            return@FuelLogTheme
+        }
         CompositionLocalProvider(LocalStrings provides strings) {
             Scaffold(
                 topBar = {
@@ -503,6 +625,8 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             vehicles = state.vehicles,
                             activeVehicleId = state.activeVehicle?.id,
                             currentLanguage = state.language,
+                            currentThemeMode = state.themeMode,
+                            appLockEnabled = state.appLockEnabled,
                             onSelectVehicle = viewModel::selectVehicle,
                             onAddVehicle = {
                                 editingVehicle = null
@@ -514,6 +638,11 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             },
                             onDeleteVehicle = viewModel::deleteVehicle,
                             onChangeLanguage = viewModel::setLanguage,
+                            onChangeThemeMode = viewModel::setThemeMode,
+                            onToggleAppLock = { enabled ->
+                                if (enabled) isAppUnlocked = true
+                                viewModel.setAppLockEnabled(enabled)
+                            },
                             onExportCsv = {
                                 val vehicleName = state.activeVehicle?.name
                                     ?.replace(Regex("[^a-zA-Z0-9_-]"), "_")
@@ -522,6 +651,18 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             },
                             onImportCsv = {
                                 importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
+                            },
+                            onExportPdf = {
+                                val vehicleName = state.activeVehicle?.name
+                                    ?.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                    ?: "vehicle"
+                                exportPdfLauncher.launch("fuellog_report_${vehicleName}.pdf")
+                            },
+                            onExportBackupJson = {
+                                exportBackupLauncher.launch("fuellog_backup.json")
+                            },
+                            onImportBackupJson = {
+                                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                             },
                             onLoadDemoData = onLoadDemo,
                             onClearAllData = viewModel::clearAllData

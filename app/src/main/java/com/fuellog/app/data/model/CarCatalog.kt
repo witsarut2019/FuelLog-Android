@@ -112,12 +112,12 @@ object CarCatalog {
         CarModelSpec("ford_everest", "ford", "Ford Everest", CarBodyStyle.SUV, R.drawable.car_toyota_fortuner, FuelType.DIESEL_B7, 80.0, 0xFF334155),
 
         // BYD
-        CarModelSpec("byd_seal", "byd", "BYD Seal", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.HYBRID, null, 0xFF0284C7),
-        CarModelSpec("byd_atto3", "byd", "BYD Atto 3", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.HYBRID, null, 0xFFE2E8F0),
-        CarModelSpec("byd_dolphin", "byd", "BYD Dolphin", CarBodyStyle.HATCHBACK, R.drawable.car_toyota_yaris, FuelType.HYBRID, null, 0xFF0284C7),
+        CarModelSpec("byd_seal", "byd", "BYD Seal", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.EV, 82.5, 0xFF0284C7),
+        CarModelSpec("byd_atto3", "byd", "BYD Atto 3", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.EV, 60.5, 0xFFE2E8F0),
+        CarModelSpec("byd_dolphin", "byd", "BYD Dolphin", CarBodyStyle.HATCHBACK, R.drawable.car_toyota_yaris, FuelType.EV, 44.9, 0xFF0284C7),
 
         // MG
-        CarModelSpec("mg_4", "mg", "MG4 Electric", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.HYBRID, null, 0xFF0284C7),
+        CarModelSpec("mg_4", "mg", "MG4 Electric", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.EV, 51.0, 0xFF0284C7),
         CarModelSpec("mg_zs", "mg", "MG ZS", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.GASOHOL_95, 48.0, 0xFFB91C1C),
         CarModelSpec("mg_5", "mg", "MG5", CarBodyStyle.SEDAN, R.drawable.car_honda_civic, FuelType.GASOHOL_95, 45.0, 0xFFB45309),
 
@@ -127,8 +127,8 @@ object CarCatalog {
         CarModelSpec("suzuki_xl7", "suzuki", "Suzuki XL7", CarBodyStyle.MPV, R.drawable.car_mitsubishi_xpander, FuelType.HYBRID, 45.0, 0xFFB45309),
 
         // Tesla
-        CarModelSpec("tesla_model3", "tesla", "Tesla Model 3", CarBodyStyle.EV_FASTBACK, R.drawable.car_tesla_model3, FuelType.HYBRID, null, 0xFFE2E8F0),
-        CarModelSpec("tesla_modely", "tesla", "Tesla Model Y", CarBodyStyle.CROSSOVER, R.drawable.car_tesla_model3, FuelType.HYBRID, null, 0xFF334155),
+        CarModelSpec("tesla_model3", "tesla", "Tesla Model 3", CarBodyStyle.EV_FASTBACK, R.drawable.car_tesla_model3, FuelType.EV, 60.0, 0xFFE2E8F0),
+        CarModelSpec("tesla_modely", "tesla", "Tesla Model Y", CarBodyStyle.CROSSOVER, R.drawable.car_tesla_model3, FuelType.EV, 75.0, 0xFF334155),
 
         // BMW
         CarModelSpec("bmw_3series", "bmw", "BMW Series 3", CarBodyStyle.SEDAN, R.drawable.car_honda_civic, FuelType.GASOHOL_95, 59.0, 0xFF1D4ED8),

@@ -15,6 +15,7 @@ import com.fuellog.app.data.model.ReminderType
 import com.fuellog.app.data.model.Vehicle
 import com.fuellog.app.domain.ImportedVehicleData
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class FuelLogRepository(
     private val database: FuelLogDatabase,
@@ -88,6 +89,37 @@ class FuelLogRepository(
         }
         vehicleId
     }
+
+    suspend fun exportAllBundles(): List<com.fuellog.app.domain.VehicleBackupBundle> {
+        val vehicles = vehicleDao.observeAll().first()
+        return vehicles.map { v ->
+            com.fuellog.app.domain.VehicleBackupBundle(
+                vehicle = v,
+                fuelEntries = fuelEntryDao.observeByVehicle(v.id).first(),
+                expenseEntries = expenseEntryDao.observeByVehicle(v.id).first(),
+                reminders = reminderDao.observeByVehicle(v.id).first()
+            )
+        }
+    }
+
+    suspend fun restoreAllBundles(bundles: List<com.fuellog.app.domain.VehicleBackupBundle>): Long? =
+        database.withTransaction {
+            var firstId: Long? = null
+            bundles.forEach { bundle ->
+                val vId = vehicleDao.insert(bundle.vehicle.copy(id = 0L))
+                if (firstId == null) firstId = vId
+                if (bundle.fuelEntries.isNotEmpty()) {
+                    fuelEntryDao.insertAll(bundle.fuelEntries.map { it.copy(id = 0L, vehicleId = vId) })
+                }
+                if (bundle.expenseEntries.isNotEmpty()) {
+                    expenseEntryDao.insertAll(bundle.expenseEntries.map { it.copy(id = 0L, vehicleId = vId) })
+                }
+                bundle.reminders.forEach { r ->
+                    reminderDao.insert(r.copy(id = 0L, vehicleId = vId))
+                }
+            }
+            firstId
+        }
 
     suspend fun clearAllData() = vehicleDao.deleteAll()
 

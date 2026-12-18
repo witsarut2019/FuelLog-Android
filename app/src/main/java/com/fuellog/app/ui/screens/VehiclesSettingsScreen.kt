@@ -21,13 +21,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,13 +62,20 @@ fun VehiclesSettingsScreen(
     vehicles: List<Vehicle>,
     activeVehicleId: Long?,
     currentLanguage: AppLanguage,
+    currentThemeMode: com.fuellog.app.data.local.AppThemeMode = com.fuellog.app.data.local.AppThemeMode.SYSTEM,
+    appLockEnabled: Boolean = false,
     onSelectVehicle: (Long) -> Unit,
     onAddVehicle: () -> Unit,
     onEditVehicle: (Vehicle) -> Unit,
     onDeleteVehicle: (Vehicle) -> Unit,
     onChangeLanguage: (AppLanguage) -> Unit,
+    onChangeThemeMode: (com.fuellog.app.data.local.AppThemeMode) -> Unit = {},
+    onToggleAppLock: (Boolean) -> Unit = {},
     onExportCsv: () -> Unit,
     onImportCsv: () -> Unit,
+    onExportPdf: () -> Unit = {},
+    onExportBackupJson: () -> Unit = {},
+    onImportBackupJson: () -> Unit = {},
     onLoadDemoData: () -> Unit,
     onClearAllData: () -> Unit
 ) {
@@ -279,6 +289,214 @@ fun VehiclesSettingsScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text(strings.languageEnglish) }
+                        }
+                    }
+                }
+            }
+        }
+
+        // App Theme (System / Light / Dark)
+        item {
+            val isTh = currentLanguage == AppLanguage.TH
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = androidx.compose.material.icons.Icons.Filled.DarkMode,
+                            bgColor = MaterialTheme.colorScheme.secondaryContainer,
+                            iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            size = 38.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = if (isTh) "ธีมการแสดงผล" else "Appearance / Theme",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val options = listOf(
+                            com.fuellog.app.data.local.AppThemeMode.SYSTEM to (if (isTh) "ตามระบบ" else "System"),
+                            com.fuellog.app.data.local.AppThemeMode.LIGHT to (if (isTh) "สว่าง" else "Light"),
+                            com.fuellog.app.data.local.AppThemeMode.DARK to (if (isTh) "มืด" else "Dark")
+                        )
+                        options.forEach { (mode, label) ->
+                            val selected = currentThemeMode == mode
+                            if (selected) {
+                                Button(
+                                    onClick = { onChangeThemeMode(mode) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                                ) { Text(label, maxLines = 1) }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { onChangeThemeMode(mode) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                                ) { Text(label, maxLines = 1) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Biometric / Device PIN App Lock
+        item {
+            val isTh = currentLanguage == AppLanguage.TH
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.fuellog.app.ui.components.MenuIconBadge(
+                        icon = androidx.compose.material.icons.Icons.Filled.Fingerprint,
+                        bgColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconColor = MaterialTheme.colorScheme.primary,
+                        size = 40.dp
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isTh) "ล็อคแอปด้วยลายนิ้วมือ / PIN" else "Biometric / PIN App Lock",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (isTh) "ยืนยันตัวตนก่อนเปิดดูข้อมูลรถ" else "Require authentication when opening app",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        checked = appLockEnabled,
+                        onCheckedChange = onToggleAppLock
+                    )
+                }
+            }
+        }
+
+        // Reports & Full Backup Section (PDF + JSON)
+        item {
+            val isTh = currentLanguage == AppLanguage.TH
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = if (isTh) "รายงาน PDF และสำรองข้อมูลทั้งแอป" else "PDF Report & Full App Backup",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = activeVehicleId != null, onClick = onExportPdf)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = androidx.compose.material.icons.Icons.Filled.PictureAsPdf,
+                            bgColor = Color(0xFFFEE2E2),
+                            iconColor = Color(0xFFDC2626),
+                            size = 40.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isTh) "ส่งออกรายงานสรุป PDF" else "Export Summary PDF Report",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (activeVehicleId != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (isTh) "สรุปยอดน้ำมัน ค่าใช้จ่าย และตารางรายการตามช่วงเวลาที่เลือก" else "A4 summary of fuel, expenses & logs for selected period",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = vehicles.isNotEmpty(), onClick = onExportBackupJson)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = Icons.Filled.FileUpload,
+                            bgColor = Color(0xFFE0F2FE),
+                            iconColor = Color(0xFF0284C7),
+                            size = 40.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isTh) "สำรองข้อมูลทั้งแอป (JSON)" else "Full App Backup (JSON)",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (vehicles.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (isTh) "สำรองรถทุกคัน น้ำมัน ค่าใช้จ่าย พิกัด และแจ้งเตือนในไฟล์เดียว" else "Backup all vehicles, logs, locations & reminders in one file",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onImportBackupJson)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = Icons.Filled.FileDownload,
+                            bgColor = Color(0xFFDCFCE7),
+                            iconColor = Color(0xFF15803D),
+                            size = 40.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isTh) "กู้คืนข้อมูลจากไฟล์สำรอง (JSON)" else "Restore Full Backup (JSON)",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (isTh) "นำเข้าข้อมูลรถและรายการทั้งหมดกลับเข้าแอป" else "Restore all vehicles & records from a FuelLog backup file",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

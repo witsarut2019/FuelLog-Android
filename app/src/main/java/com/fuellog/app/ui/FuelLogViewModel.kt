@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.fuellog.app.data.local.AppLanguage
+import com.fuellog.app.data.local.AppThemeMode
 import com.fuellog.app.data.local.UserPreferences
 import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
@@ -33,6 +34,8 @@ import java.util.Locale
 
 data class FuelLogUiState(
     val language: AppLanguage = AppLanguage.TH,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val appLockEnabled: Boolean = false,
     val vehicles: List<Vehicle> = emptyList(),
     val activeVehicle: Vehicle? = null,
     val periodFilter: PeriodFilter = PeriodFilter(mode = PeriodMode.ALL_TIME),
@@ -79,15 +82,25 @@ class FuelLogViewModel(
         if (active == null) flowOf(emptyList()) else repository.observeReminders(active.id)
     }
 
-    private val baseDataFlow = combine(
+    private val prefsFlow = combine(
         preferences.language,
+        preferences.themeMode,
+        preferences.appLockEnabled
+    ) { language, themeMode, appLock ->
+        Triple(language, themeMode, appLock)
+    }
+
+    private val baseDataFlow = combine(
+        prefsFlow,
         activeVehicleFlow,
         activeFuelEntriesFlow,
         activeExpenseEntriesFlow,
         activeRemindersFlow
-    ) { language, vehiclePair, fuelEntries, expenseEntries, reminders ->
+    ) { prefsTriple, vehiclePair, fuelEntries, expenseEntries, reminders ->
         BaseSnapshot(
-            language = language,
+            language = prefsTriple.first,
+            themeMode = prefsTriple.second,
+            appLockEnabled = prefsTriple.third,
             vehicles = vehiclePair.first,
             activeVehicle = vehiclePair.second,
             fuelEntries = fuelEntries,
@@ -168,6 +181,8 @@ class FuelLogViewModel(
 
         FuelLogUiState(
             language = snapshot.language,
+            themeMode = snapshot.themeMode,
+            appLockEnabled = snapshot.appLockEnabled,
             vehicles = snapshot.vehicles,
             activeVehicle = snapshot.activeVehicle,
             periodFilter = periodFilter,
@@ -261,6 +276,8 @@ class FuelLogViewModel(
 
     private data class BaseSnapshot(
         val language: AppLanguage,
+        val themeMode: AppThemeMode,
+        val appLockEnabled: Boolean,
         val vehicles: List<Vehicle>,
         val activeVehicle: Vehicle?,
         val fuelEntries: List<FuelEntry>,
@@ -302,6 +319,18 @@ class FuelLogViewModel(
     fun setLanguage(language: AppLanguage) {
         viewModelScope.launch {
             preferences.setLanguage(language)
+        }
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            preferences.setThemeMode(mode)
+        }
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.setAppLockEnabled(enabled)
         }
     }
 
@@ -399,6 +428,27 @@ class FuelLogViewModel(
             val newVehicleId = repository.importVehicleData(imported)
             preferences.setSelectedVehicleId(newVehicleId)
             onResult(true)
+        }
+    }
+
+    suspend fun buildFullBackupJson(): String? {
+        val bundles = repository.exportAllBundles()
+        if (bundles.isEmpty()) return null
+        return com.fuellog.app.domain.FullBackupManager.exportToJson(bundles)
+    }
+
+    fun restoreFullBackupJson(jsonText: String, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val backup = com.fuellog.app.domain.FullBackupManager.importFromJson(jsonText)
+            if (backup == null) {
+                onResult(false)
+                return@launch
+            }
+            val firstId = repository.restoreAllBundles(backup.bundles)
+            if (firstId != null) {
+                preferences.setSelectedVehicleId(firstId)
+            }
+            onResult(firstId != null)
         }
     }
 

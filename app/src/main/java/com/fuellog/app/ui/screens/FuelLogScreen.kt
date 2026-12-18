@@ -19,8 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -70,13 +72,31 @@ fun FuelLogScreen(
     onLoadDemoData: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val isTh = strings.language == com.fuellog.app.data.local.AppLanguage.TH
     var pendingDelete by remember { mutableStateOf<FuelEntry?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedFuelType by remember { mutableStateOf<com.fuellog.app.data.model.FuelType?>(null) }
 
     if (activeVehicle == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             EmptyVehicleState(onAddVehicle = onAddVehicle, onLoadDemoData = onLoadDemoData)
         }
         return
+    }
+
+    val availableFuelTypes = remember(fuelLogs) {
+        fuelLogs.map { it.entry.fuelType }.distinct()
+    }
+    val displayedFuelLogs = remember(fuelLogs, searchQuery, selectedFuelType) {
+        val q = searchQuery.trim().lowercase(java.util.Locale.US)
+        fuelLogs.filter { item ->
+            val matchType = selectedFuelType == null || item.entry.fuelType == selectedFuelType
+            val matchQuery = q.isEmpty() ||
+                item.entry.stationName.lowercase(java.util.Locale.US).contains(q) ||
+                item.entry.notes.lowercase(java.util.Locale.US).contains(q) ||
+                strings.fuelTypeLabel(item.entry.fuelType).lowercase(java.util.Locale.US).contains(q)
+            matchType && matchQuery
+        }
     }
 
     pendingDelete?.let { entry ->
@@ -108,7 +128,68 @@ fun FuelLogScreen(
             )
         }
 
-        if (fuelLogs.isEmpty()) {
+        if (fuelLogs.isNotEmpty()) {
+            item {
+                androidx.compose.material3.OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = {
+                        Text(
+                            if (isTh) "ค้นหาปั๊มน้ำมัน, ชนิดน้ำมัน, โน้ต..." else "Search station, fuel type, notes...",
+                            maxLines = 1
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Filled.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Filled.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    } else null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (availableFuelTypes.size > 1) {
+                item {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            androidx.compose.material3.FilterChip(
+                                selected = selectedFuelType == null,
+                                onClick = { selectedFuelType = null },
+                                label = { Text(strings.all) }
+                            )
+                        }
+                        items(availableFuelTypes) { ft ->
+                            androidx.compose.material3.FilterChip(
+                                selected = selectedFuelType == ft,
+                                onClick = {
+                                    selectedFuelType = if (selectedFuelType == ft) null else ft
+                                },
+                                label = { Text(strings.fuelTypeLabel(ft)) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (displayedFuelLogs.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier
@@ -207,7 +288,7 @@ fun FuelLogScreen(
                 }
             }
 
-            items(fuelLogs, key = { it.entry.id }) { computed ->
+            items(displayedFuelLogs, key = { it.entry.id }) { computed ->
                 FuelLogCard(
                     computed = computed,
                     onClick = { onEditEntry(computed.entry) },
@@ -338,9 +419,12 @@ private fun FuelLogCard(
 
                 when {
                     computed.kmPerLiter != null -> {
+                        val effUnit = if (entry.fuelType.isElectric) {
+                            if (strings.language == com.fuellog.app.data.local.AppLanguage.TH) "กม./kWh" else "km/kWh"
+                        } else strings.unitKmPerLiter
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "${strings.formatDecimal(computed.kmPerLiter, 2)} ${strings.unitKmPerLiter}",
+                                text = "${strings.formatDecimal(computed.kmPerLiter, 2)} $effUnit",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -376,6 +460,16 @@ private fun FuelLogCard(
             val context = androidx.compose.ui.platform.LocalContext.current
             val isTh = strings.language == com.fuellog.app.data.local.AppLanguage.TH
             val hasLocation = entry.latitude != null && entry.longitude != null
+            val hasReceipt = !entry.receiptPhotoPath.isNullOrBlank()
+            var showReceiptViewer by remember { mutableStateOf(false) }
+
+            if (showReceiptViewer && hasReceipt) {
+                com.fuellog.app.ui.components.ReceiptViewerDialog(
+                    photoPath = entry.receiptPhotoPath!!,
+                    isTh = isTh,
+                    onDismiss = { showReceiptViewer = false }
+                )
+            }
 
             Spacer(Modifier.height(6.dp))
             Row(
@@ -385,6 +479,7 @@ private fun FuelLogCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     if (hasLocation) {
@@ -403,15 +498,29 @@ private fun FuelLogCard(
                                 }
                         ) {
                             Text(
-                                text = if (isTh) "📍 ดูแผนที่" else "📍 Map",
+                                text = if (isTh) "📍 แผนที่" else "📍 Map",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
-                        if (entry.notes.isNotBlank()) {
-                            Spacer(Modifier.width(8.dp))
+                    }
+                    if (hasReceipt) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showReceiptViewer = true }
+                        ) {
+                            Text(
+                                text = if (isTh) "🧾 สลิป" else "🧾 Slip",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
                         }
                     }
                     if (entry.notes.isNotBlank()) {

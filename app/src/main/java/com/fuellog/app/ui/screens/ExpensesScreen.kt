@@ -21,7 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -72,13 +74,25 @@ fun ExpensesScreen(
     onLoadDemoData: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val isTh = strings.language == com.fuellog.app.data.local.AppLanguage.TH
     var pendingDelete by remember { mutableStateOf<ExpenseEntry?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
 
     if (activeVehicle == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             EmptyVehicleState(onAddVehicle = onAddVehicle, onLoadDemoData = onLoadDemoData)
         }
         return
+    }
+
+    val displayedExpenses = remember(expenses, searchQuery) {
+        val q = searchQuery.trim().lowercase(java.util.Locale.US)
+        if (q.isEmpty()) expenses else expenses.filter { e ->
+            e.title.lowercase(java.util.Locale.US).contains(q) ||
+                e.vendor.lowercase(java.util.Locale.US).contains(q) ||
+                e.notes.lowercase(java.util.Locale.US).contains(q) ||
+                strings.categoryLabel(e.category).lowercase(java.util.Locale.US).contains(q)
+        }
     }
 
     pendingDelete?.let { entry ->
@@ -93,7 +107,7 @@ fun ExpensesScreen(
         )
     }
 
-    val filteredTotal = expenses.sumOf { it.amount }
+    val filteredTotal = displayedExpenses.sumOf { it.amount }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Period Filter Bar
@@ -106,6 +120,41 @@ fun ExpensesScreen(
             onSelectYear = onSelectPeriodYear,
             onSelectMonth = onSelectPeriodMonth,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
+        )
+
+        // Search Bar
+        androidx.compose.material3.OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = {
+                Text(
+                    if (isTh) "ค้นหารายการ, สถานที่, โน้ต..." else "Search title, place, notes...",
+                    maxLines = 1
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Filled.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            },
+            trailingIcon = if (searchQuery.isNotEmpty()) {
+                {
+                    IconButton(onClick = { searchQuery = "" }) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Filled.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            } else null,
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp)
         )
 
         // Category Filter Chips
@@ -138,7 +187,7 @@ fun ExpensesScreen(
             }
         }
 
-        if (expenses.isEmpty()) {
+        if (displayedExpenses.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -205,7 +254,7 @@ fun ExpensesScreen(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                             )
                             Text(
-                                text = "${expenses.size} ${strings.expensesCount}",
+                                text = "${displayedExpenses.size} ${strings.expensesCount}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -220,7 +269,7 @@ fun ExpensesScreen(
                 }
             }
 
-            items(expenses, key = { it.id }) { entry ->
+            items(displayedExpenses, key = { it.id }) { entry ->
                 ExpenseCard(
                     entry = entry,
                     onClick = { onEditExpense(entry) },
@@ -293,31 +342,64 @@ private fun ExpenseCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (entry.latitude != null && entry.longitude != null) {
+                val hasLocation = entry.latitude != null && entry.longitude != null
+                val hasReceipt = !entry.receiptPhotoPath.isNullOrBlank()
+                if (hasLocation || hasReceipt) {
                     val context = androidx.compose.ui.platform.LocalContext.current
                     val isTh = strings.language == com.fuellog.app.data.local.AppLanguage.TH
+                    var showReceiptViewer by remember { mutableStateOf(false) }
+
+                    if (showReceiptViewer && hasReceipt) {
+                        com.fuellog.app.ui.components.ReceiptViewerDialog(
+                            photoPath = entry.receiptPhotoPath!!,
+                            isTh = isTh,
+                            onDismiss = { showReceiptViewer = false }
+                        )
+                    }
+
                     Spacer(Modifier.height(4.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                com.fuellog.app.ui.components.openLocationInMaps(
-                                    context = context,
-                                    latitude = entry.latitude,
-                                    longitude = entry.longitude,
-                                    label = entry.vendor.ifBlank { entry.title }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (hasLocation) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        com.fuellog.app.ui.components.openLocationInMaps(
+                                            context = context,
+                                            latitude = entry.latitude!!,
+                                            longitude = entry.longitude!!,
+                                            label = entry.vendor.ifBlank { entry.title }
+                                        )
+                                    }
+                            ) {
+                                Text(
+                                    text = if (isTh) "📍 แผนที่" else "📍 Map",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
-                    ) {
-                        Text(
-                            text = if (isTh) "📍 ดูแผนที่" else "📍 Map",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        }
+                        if (hasReceipt) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showReceiptViewer = true }
+                            ) {
+                                Text(
+                                    text = if (isTh) "🧾 สลิป" else "🧾 Slip",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
