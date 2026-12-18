@@ -52,9 +52,7 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/*.version"
-            excludes += "/META-INF/*.kotlin_module"
             excludes += "DebugProbesKt.bin"
-            excludes += "kotlin/**"
         }
     }
 }
@@ -85,6 +83,8 @@ dependencies {
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.biometric:biometric:1.1.0")
 
     // DataStore Preferences
