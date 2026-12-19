@@ -329,3 +329,122 @@ fun MenuIconBadge(
         )
     }
 }
+
+data class ThaiFuelGradeStyle(
+    val shortCode: String,
+    val subLabel: String?,
+    val bgColor: Color,
+    val textColor: Color = Color.White
+)
+
+fun fuelGradeStyleFor(fuelType: com.fuellog.app.data.model.FuelType): ThaiFuelGradeStyle = when (fuelType) {
+    com.fuellog.app.data.model.FuelType.DIESEL_PREMIUM -> ThaiFuelGradeStyle("Premium", "ดีเซล", Color(0xFF94A3B8))
+    com.fuellog.app.data.model.FuelType.DIESEL_B7 -> ThaiFuelGradeStyle("Diesel", "B7", Color(0xFF0072BC))
+    com.fuellog.app.data.model.FuelType.BENZENE_95 -> ThaiFuelGradeStyle("เบนซิน", null, Color(0xFFFFCC00), Color(0xFF111827))
+    com.fuellog.app.data.model.FuelType.GASOHOL_95 -> ThaiFuelGradeStyle("95", "Gasohol", Color(0xFFF37021))
+    com.fuellog.app.data.model.FuelType.GASOHOL_91 -> ThaiFuelGradeStyle("91", "Gasohol", Color(0xFF00A651))
+    com.fuellog.app.data.model.FuelType.E20 -> ThaiFuelGradeStyle("E20", "แก๊สโซฮอล์", Color(0xFF8DC63F))
+    com.fuellog.app.data.model.FuelType.E85 -> ThaiFuelGradeStyle("E85", "แก๊สโซฮอล์", Color(0xFFA3238E))
+    com.fuellog.app.data.model.FuelType.LPG -> ThaiFuelGradeStyle("LPG", null, Color(0xFF0D9488))
+    com.fuellog.app.data.model.FuelType.NGV -> ThaiFuelGradeStyle("NGV", null, Color(0xFF0284C7))
+    com.fuellog.app.data.model.FuelType.HYBRID -> ThaiFuelGradeStyle("HEV", null, Color(0xFF059669))
+    com.fuellog.app.data.model.FuelType.EV -> ThaiFuelGradeStyle("⚡ EV", null, Color(0xFF0284C7))
+}
+
+fun fuelGradeStyleFromOilName(oilName: String): ThaiFuelGradeStyle {
+    val s = oilName.lowercase(Locale.US)
+    return when {
+        s.contains("พรีเมียม") && (s.contains("ดีเซล") || s.contains("diesel")) ->
+            ThaiFuelGradeStyle("Premium", "ดีเซล", Color(0xFF94A3B8))
+        s.contains("b20") ->
+            ThaiFuelGradeStyle("B20", "ดีเซล", Color(0xFFC8102E))
+        s.contains("b10") ->
+            ThaiFuelGradeStyle("B10", "ดีเซล", Color(0xFF1E3A8A))
+        s.contains("ดีเซล") || s.contains("diesel") ->
+            ThaiFuelGradeStyle("Diesel", "ดีเซล", Color(0xFF0072BC))
+        s.contains("e85") ->
+            ThaiFuelGradeStyle("E85", "แก๊สโซฮอล์", Color(0xFFA3238E))
+        s.contains("e20") ->
+            ThaiFuelGradeStyle("E20", "แก๊สโซฮอล์", Color(0xFF8DC63F))
+        s.contains("97") || (s.contains("พรีเมียม") && s.contains("95")) ->
+            ThaiFuelGradeStyle("97", "Premium", Color(0xFFEA580C))
+        s.contains("95") && (s.contains("แก๊สโซฮอล์") || s.contains("gasohol") || s.contains("evo") || s.contains("s ")) ->
+            ThaiFuelGradeStyle("95", "Gasohol", Color(0xFFF37021))
+        s.contains("91") ->
+            ThaiFuelGradeStyle("91", "Gasohol", Color(0xFF00A651))
+        s.contains("เบนซิน") || s.contains("benzene") || s.contains("gasoline") ->
+            ThaiFuelGradeStyle("เบนซิน", null, Color(0xFFFFCC00), Color(0xFF111827))
+        s.contains("lpg") ->
+            ThaiFuelGradeStyle("LPG", null, Color(0xFF0D9488))
+        s.contains("ngv") ->
+            ThaiFuelGradeStyle("NGV", null, Color(0xFF0284C7))
+        else ->
+            ThaiFuelGradeStyle("95", "Gasohol", Color(0xFFF37021))
+    }
+}
+
+/**
+ * Compact Thai fuel-grade color badge pill (matching official Thai gas station colors).
+ */
+@Composable
+fun ThaiFuelGradeBadge(
+    fuelType: com.fuellog.app.data.model.FuelType,
+    modifier: Modifier = Modifier
+) {
+    val style = fuelGradeStyleFor(fuelType)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(style.bgColor)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = style.shortCode,
+            color = style.textColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Official Thai fuel price-board grade pill (e.g. Orange Gasohol 95, Green Gasohol 91, Lime E20, Purple E85, Yellow เบนซิน, Blue Diesel).
+ */
+@Composable
+fun ThaiFuelPriceBoardPill(
+    oilName: String,
+    modifier: Modifier = Modifier
+) {
+    val style = fuelGradeStyleFromOilName(oilName)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(style.bgColor)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!style.subLabel.isNullOrBlank()) {
+                Text(
+                    text = style.subLabel,
+                    color = style.textColor.copy(alpha = 0.9f),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 10.sp,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = style.shortCode,
+                color = style.textColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                lineHeight = 16.sp,
+                maxLines = 1
+            )
+        }
+    }
+}
+

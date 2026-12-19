@@ -488,7 +488,7 @@ fun FuelEntryDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Fuel Type Dropdown
+                // Fuel Type Dropdown with official Thai color-coded fuel grade badges
                 ExposedDropdownMenuBox(
                     expanded = showFuelDropdown,
                     onExpandedChange = { showFuelDropdown = it }
@@ -498,6 +498,12 @@ fun FuelEntryDialog(
                         onValueChange = {},
                         readOnly = true,
                         label = { Text(strings.fuelTypeLabel) },
+                        leadingIcon = {
+                            com.fuellog.app.ui.components.ThaiFuelGradeBadge(
+                                fuelType = fuelType,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = showFuelDropdown) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -509,6 +515,9 @@ fun FuelEntryDialog(
                     ) {
                         FuelType.entries.forEach { type ->
                             DropdownMenuItem(
+                                leadingIcon = {
+                                    com.fuellog.app.ui.components.ThaiFuelGradeBadge(fuelType = type)
+                                },
                                 text = { Text(strings.fuelTypeLabel(type)) },
                                 onClick = {
                                     fuelType = type

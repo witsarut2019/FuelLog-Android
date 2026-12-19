@@ -129,64 +129,106 @@ fun ThaiFuelPricesDialog(
                     }
                 } else {
                     val itemsList = board?.items.orEmpty()
+                    // Header row matching Thai fuel price board (ชนิด | วันนี้ | พรุ่งนี้ | ส่วนต่าง)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isTh) "ชนิด" else "Fuel",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(86.dp)
+                        )
+                        Text(
+                            text = if (isTh) "วันนี้" else "Today",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (isTh) "พรุ่งนี้" else "Tmrw",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (isTh) "ส่วนต่าง" else "Diff",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.width(58.dp)
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 380.dp)
+                            .heightIn(max = 400.dp)
                     ) {
                         items(itemsList) { item ->
+                            val diffColor = when {
+                                item.diffTomorrow > 0.001 -> Color(0xFFDC2626)
+                                item.diffTomorrow < -0.001 -> Color(0xFF16A34A)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            val diffText = when {
+                                item.diffTomorrow > 0.001 -> String.format(Locale.US, "+%.2f", item.diffTomorrow)
+                                item.diffTomorrow < -0.001 -> String.format(Locale.US, "%.2f", item.diffTomorrow)
+                                else -> "-"
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.oilName,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    val diffText = when {
-                                        item.diffTomorrow > 0.001 -> String.format(
-                                            Locale.US,
-                                            if (isTh) "พรุ่งนี้ ▲ +%.2f ฿" else "Tomorrow ▲ +%.2f",
-                                            item.diffTomorrow
-                                        )
-                                        item.diffTomorrow < -0.001 -> String.format(
-                                            Locale.US,
-                                            if (isTh) "พรุ่งนี้ ▼ %.2f ฿" else "Tomorrow ▼ %.2f",
-                                            item.diffTomorrow
-                                        )
-                                        else -> if (isTh) "พรุ่งนี้ คงที่" else "Tomorrow unchanged"
-                                    }
-                                    val diffColor = when {
-                                        item.diffTomorrow > 0.001 -> Color(0xFFDC2626)
-                                        item.diffTomorrow < -0.001 -> Color(0xFF16A34A)
-                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                    Text(
-                                        text = diffText,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = diffColor,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
+                                ThaiFuelPriceBoardPill(
+                                    oilName = item.oilName,
+                                    modifier = Modifier.width(82.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = String.format(Locale.US, "%.2f", item.priceToday),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = String.format(Locale.US, "%.2f", item.priceTomorrow),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (item.diffTomorrow < -0.001) Color(0xFF16A34A)
+                                    else if (item.diffTomorrow > 0.001) Color(0xFFDC2626)
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (item.diffTomorrow != 0.0) diffColor.copy(alpha = 0.12f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.width(58.dp)
                                 ) {
-                                    Text(
-                                        text = String.format(Locale.US, "฿%.2f", item.priceToday),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = diffText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = diffColor
+                                        )
+                                    }
                                 }
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         }
                     }
                 }

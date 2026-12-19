@@ -182,6 +182,9 @@ fun FuelLogScreen(
                                 onClick = {
                                     selectedFuelType = if (selectedFuelType == ft) null else ft
                                 },
+                                leadingIcon = {
+                                    com.fuellog.app.ui.components.ThaiFuelGradeBadge(fuelType = ft)
+                                },
                                 label = { Text(strings.fuelTypeLabel(ft)) }
                             )
                         }
@@ -392,11 +395,19 @@ private fun FuelLogCard(
                     val socText = if (isEv && entry.socStartPercent != null && entry.socEndPercent != null) {
                         " • 🔋 ${entry.socStartPercent}% → ${entry.socEndPercent}%"
                     } else ""
-                    Text(
-                        text = "${strings.formatDate(entry.timestamp)} • ${strings.fuelTypeLabel(entry.fuelType)}$socText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Spacer(Modifier.height(3.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        com.fuellog.app.ui.components.ThaiFuelGradeBadge(fuelType = entry.fuelType)
+                        Text(
+                            text = "${strings.formatDate(entry.timestamp)}$socText",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
                 Spacer(Modifier.width(6.dp))
                 Column(horizontalAlignment = Alignment.End) {
