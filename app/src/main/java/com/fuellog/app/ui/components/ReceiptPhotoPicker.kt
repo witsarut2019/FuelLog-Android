@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import com.fuellog.app.domain.ParsedReceiptData
 import com.fuellog.app.domain.ReceiptOcrParser
 import com.google.mlkit.vision.common.InputImage
@@ -59,6 +63,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.max
 
@@ -132,6 +137,20 @@ suspend fun loadReceiptBitmap(path: String, maxSizePx: Int = 1280): ImageBitmap?
     }.getOrNull()
 }
 
+private fun formatOcrSummary(parsed: ParsedReceiptData, isTh: Boolean): String {
+    val parts = mutableListOf<String>()
+    parsed.totalCost?.let { parts += String.format(Locale.US, "฿%,.2f", it) }
+    parsed.liters?.let {
+        parts += String.format(Locale.US, if (isTh) "%.2f ล." else "%.2f L", it)
+    }
+    parsed.pricePerLiter?.let {
+        parts += String.format(Locale.US, if (isTh) "฿%.2f/ล." else "฿%.2f/L", it)
+    }
+    parsed.stationName?.takeIf { it.isNotBlank() }?.let { parts += it }
+    val prefix = if (isTh) "✓ กรอกอัตโนมัติ: " else "✓ Auto-filled: "
+    return prefix + parts.joinToString(" • ")
+}
+
 @Composable
 fun ReceiptAttachmentRow(
     photoPath: String?,
@@ -146,6 +165,8 @@ fun ReceiptAttachmentRow(
     var showFullScreen by remember { mutableStateOf(false) }
     var isScanningOcr by remember { mutableStateOf(false) }
     var ocrStatusText by remember { mutableStateOf<String?>(null) }
+    var ocrSucceeded by remember { mutableStateOf(false) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     LaunchedEffect(photoPath) {
         previewBitmap = if (photoPath.isNullOrBlank()) null else loadReceiptBitmap(photoPath, 360)
@@ -155,14 +176,29 @@ fun ReceiptAttachmentRow(
         if (onOcrParsed == null) return
         scope.launch {
             isScanningOcr = true
-            ocrStatusText = if (isTh) "กำลังสแกนตัวเลขจากสลิป..." else "Scanning receipt..."
+            ocrSucceeded = false
+            ocrStatusText = if (isTh) "กำลังสแกนตัวเลขและยอดเงินจากสลิป..." else "Scanning receipt amount & details..."
             val parsed = scanReceiptWithMlKit(context, path)
             isScanningOcr = false
             if (parsed != null && (parsed.totalCost != null || parsed.liters != null || parsed.pricePerLiter != null || parsed.stationName != null)) {
                 onOcrParsed(parsed)
-                ocrStatusText = if (isTh) "✓ กรอกข้อมูลจากสลิปให้อัตโนมัติแล้ว" else "✓ Auto-filled fields from receipt"
+                ocrSucceeded = true
+                ocrStatusText = formatOcrSummary(parsed, isTh)
             } else {
+                ocrSucceeded = false
                 ocrStatusText = if (isTh) "ไม่พบตัวเลขชัดเจนในรูป สามารถกรอกเองได้" else "Could not detect numbers clearly"
+            }
+        }
+    }
+
+    fun handlePickedUri(uri: Uri) {
+        scope.launch {
+            val savedPath = saveReceiptImageFromUri(context, uri)
+            if (savedPath != null) {
+                onPhotoPicked(savedPath)
+                if (onOcrParsed != null) {
+                    runOcrScan(savedPath)
+                }
             }
         }
     }
@@ -170,16 +206,16 @@ fun ReceiptAttachmentRow(
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val savedPath = saveReceiptImageFromUri(context, uri)
-                if (savedPath != null) {
-                    onPhotoPicked(savedPath)
-                    if (onOcrParsed != null) {
-                        runOcrScan(savedPath)
-                    }
-                }
-            }
+        if (uri != null) handlePickedUri(uri)
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val capturedUri = pendingCameraUri
+        pendingCameraUri = null
+        if (success && capturedUri != null) {
+            handlePickedUri(capturedUri)
         }
     }
 
@@ -192,33 +228,83 @@ fun ReceiptAttachmentRow(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(
-            onClick = { imagePicker.launch("image/*") },
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Filled.Receipt,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = if (!photoPath.isNullOrBlank()) {
-                    if (isTh) "เปลี่ยนรูปสลิป / สแกนใหม่" else "Change / Rescan Receipt"
-                } else {
-                    if (isTh) "แนบ & สแกนรูปสลิปอัตโนมัติ (OCR)" else "Attach & Auto-Scan Receipt (OCR)"
+            OutlinedButton(
+                onClick = {
+                    runCatching {
+                        val cameraDir = File(context.cacheDir, "camera").apply { mkdirs() }
+                        val photoFile = File(cameraDir, "capture_${System.currentTimeMillis()}.jpg")
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            photoFile
+                        )
+                        pendingCameraUri = uri
+                        cameraLauncher.launch(uri)
+                    }
                 },
-                style = MaterialTheme.typography.labelLarge
-            )
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CameraAlt,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (isTh) "ถ่ายรูปสแกน" else "Camera Scan",
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1
+                )
+            }
+
+            OutlinedButton(
+                onClick = { imagePicker.launch("image/*") },
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PhotoLibrary,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (isTh) "เลือกรูปสลิป" else "Gallery Slip",
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1
+                )
+            }
         }
 
         if (!ocrStatusText.isNullOrBlank()) {
-            Text(
-                text = ocrStatusText!!,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isScanningOcr) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-            )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = when {
+                    isScanningOcr -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    ocrSucceeded -> Color(0xFF10B981).copy(alpha = 0.14f)
+                    else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = ocrStatusText!!,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (ocrSucceeded) FontWeight.SemiBold else FontWeight.Normal,
+                    color = when {
+                        isScanningOcr -> MaterialTheme.colorScheme.onSurfaceVariant
+                        ocrSucceeded -> Color(0xFF047857)
+                        else -> MaterialTheme.colorScheme.onErrorContainer
+                    },
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
         }
 
         if (!photoPath.isNullOrBlank()) {
@@ -259,7 +345,25 @@ fun ReceiptAttachmentRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(onClick = onRemovePhoto, modifier = Modifier.size(30.dp)) {
+                    if (onOcrParsed != null) {
+                        IconButton(
+                            onClick = { runOcrScan(photoPath) },
+                            enabled = !isScanningOcr,
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = if (isTh) "สแกนซ้ำ" else "Rescan",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+                    IconButton(onClick = {
+                        ocrStatusText = null
+                        ocrSucceeded = false
+                        onRemovePhoto()
+                    }, modifier = Modifier.size(30.dp)) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = null,

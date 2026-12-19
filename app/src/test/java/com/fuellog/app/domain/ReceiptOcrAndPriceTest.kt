@@ -57,4 +57,34 @@ class ReceiptOcrAndPriceTest {
         assertEquals(32.94, ThaiFuelPriceService.priceForFuelType(board, FuelType.DIESEL_B7)!!, 0.001)
         assertEquals(-0.30, board.items[0].diffTomorrow, 0.001)
     }
+
+    @Test
+    fun `ReceiptOcrParser solves Thai-only receipt with no English keywords via math triplet`() {
+        // Simulates Latin OCR output on a Thai-only receipt where Thai words were dropped
+        val rawNumbersOnly = """
+            19/12/2569 14:25
+            34.500
+            35.85
+            1,236.83
+        """.trimIndent()
+
+        val parsed = ReceiptOcrParser.parse(rawNumbersOnly)
+        assertEquals(35.85, parsed.pricePerLiter!!, 0.01)
+        assertEquals(34.50, parsed.liters!!, 0.01)
+        assertEquals(1236.83, parsed.totalCost!!, 0.01)
+    }
+
+    @Test
+    fun `ReceiptOcrParser extracts transfer amount from Thai bank slip ignoring 0_00 fee and ref id`() {
+        val bankSlip = """
+            K+
+            19/12/2569 08:42
+            014251143200912345
+            1,000.00
+            0.00
+        """.trimIndent()
+
+        val parsed = ReceiptOcrParser.parse(bankSlip)
+        assertEquals(1000.0, parsed.totalCost!!, 0.01)
+    }
 }

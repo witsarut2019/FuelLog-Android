@@ -639,6 +639,19 @@ fun FuelEntryDialog(
                         if (stationName.isBlank() && !parsed.stationName.isNullOrBlank()) {
                             stationName = parsed.stationName
                         }
+                        // Auto-derive the 3rd field when 2 fields are now known (e.g. bank slip total + today's price)
+                        val t = totalCostText.toDoubleOrNull()
+                        val l = litersText.toDoubleOrNull()
+                        val p = pricePerLiterText.toDoubleOrNull()
+                        if (t != null && t > 0) {
+                            if ((l == null || l <= 0) && p != null && p > 0) {
+                                litersText = formatNumInput(t / p)
+                            } else if ((p == null || p <= 0) && l != null && l > 0) {
+                                pricePerLiterText = formatNumInput(t / l)
+                            }
+                        } else if (l != null && l > 0 && p != null && p > 0) {
+                            totalCostText = formatNumInput(l * p)
+                        }
                     }
                 )
 
