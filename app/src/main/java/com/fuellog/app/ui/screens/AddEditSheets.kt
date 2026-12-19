@@ -71,6 +71,7 @@ import com.fuellog.app.ui.components.LocationPickerDialog
 import com.fuellog.app.ui.components.VehicleColorPalette
 import com.fuellog.app.ui.components.categoryIcon
 import com.fuellog.app.ui.i18n.LocalStrings
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -597,11 +598,48 @@ fun FuelEntryDialog(
                     }
                 )
 
+                val dialogScope = androidx.compose.runtime.rememberCoroutineScope()
+                if (!isEv) {
+                    OutlinedButton(
+                        onClick = {
+                            dialogScope.launch {
+                                val board = com.fuellog.app.domain.ThaiFuelPriceService.fetchPrices()
+                                val todayPrice = com.fuellog.app.domain.ThaiFuelPriceService.priceForFuelType(board, fuelType)
+                                if (todayPrice != null && todayPrice > 0.0) {
+                                    pricePerLiterText = formatNumInput(todayPrice)
+                                    val l = litersText.toDoubleOrNull()
+                                    val t = totalCostText.toDoubleOrNull()
+                                    if (l != null && l > 0) {
+                                        totalCostText = formatNumInput(l * todayPrice)
+                                    } else if (t != null && t > 0) {
+                                        litersText = formatNumInput(t / todayPrice)
+                                    }
+                                }
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isTh) "⛽ ดึงราคาน้ำมันวันนี้ (${strings.fuelTypeLabel(fuelType)})" else "⛽ Fill Today's Price (${strings.fuelTypeLabel(fuelType)})",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+
                 com.fuellog.app.ui.components.ReceiptAttachmentRow(
                     photoPath = receiptPhotoPath,
                     isTh = isTh,
                     onPhotoPicked = { receiptPhotoPath = it },
-                    onRemovePhoto = { receiptPhotoPath = null }
+                    onRemovePhoto = { receiptPhotoPath = null },
+                    onOcrParsed = { parsed ->
+                        parsed.totalCost?.let { totalCostText = formatNumInput(it) }
+                        parsed.liters?.let { litersText = formatNumInput(it) }
+                        parsed.pricePerLiter?.let { pricePerLiterText = formatNumInput(it) }
+                        if (stationName.isBlank() && !parsed.stationName.isNullOrBlank()) {
+                            stationName = parsed.stationName
+                        }
+                    }
                 )
 
                 OutlinedTextField(
@@ -893,7 +931,13 @@ fun ExpenseEntryDialog(
                     photoPath = receiptPhotoPath,
                     isTh = isTh,
                     onPhotoPicked = { receiptPhotoPath = it },
-                    onRemovePhoto = { receiptPhotoPath = null }
+                    onRemovePhoto = { receiptPhotoPath = null },
+                    onOcrParsed = { parsed ->
+                        parsed.totalCost?.let { amountText = formatNumInput(it) }
+                        if (vendor.isBlank() && !parsed.stationName.isNullOrBlank()) {
+                            vendor = parsed.stationName
+                        }
+                    }
                 )
 
                 OutlinedTextField(

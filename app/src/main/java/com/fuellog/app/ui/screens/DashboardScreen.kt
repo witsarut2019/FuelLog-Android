@@ -78,6 +78,8 @@ fun DashboardScreen(
     activeVehicle: Vehicle?,
     periodFilter: PeriodFilter,
     availableYears: List<Int>,
+    monthlyBudgetThb: Double? = null,
+    currentMonthSpend: Double = 0.0,
     summary: VehicleSummary,
     fuelLogs: List<ComputedFuelLog>,
     expenses: List<ExpenseEntry>,
@@ -91,6 +93,9 @@ fun DashboardScreen(
     onAddVehicle: () -> Unit,
     onLoadDemoData: () -> Unit,
     onSelectAddEntryOption: (AddEntryOption) -> Unit,
+    onSaveMonthlyBudget: (Double?) -> Unit = {},
+    onOpenThaiFuelPrices: () -> Unit = {},
+    onOpenTripCalculator: () -> Unit = {},
     onOpenFuelTab: () -> Unit,
     onOpenExpensesTab: () -> Unit,
     onOpenRemindersTab: () -> Unit
@@ -271,6 +276,71 @@ fun DashboardScreen(
         item {
             AddEntryDropdownBar(
                 onSelectOption = onSelectAddEntryOption
+            )
+        }
+
+        // 3b. Quick Tools Strip (Today's Thai Fuel Prices & Trip Cost Calculator)
+        item {
+            val isTh = strings.language == AppLanguage.TH
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenThaiFuelPrices),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (isTh) "⛽ ราคาน้ำมันวันนี้" else "⛽ Fuel Prices",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenTripCalculator),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (isTh) "🧮 คำนวณค่าทริป" else "🧮 Trip Split",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3c. Monthly Budget Card
+        item {
+            com.fuellog.app.ui.components.MonthlyBudgetCard(
+                currentMonthSpend = currentMonthSpend,
+                monthlyBudgetThb = monthlyBudgetThb,
+                onSaveBudget = onSaveMonthlyBudget
             )
         }
 

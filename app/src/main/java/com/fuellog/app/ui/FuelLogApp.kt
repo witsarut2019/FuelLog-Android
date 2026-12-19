@@ -113,6 +113,9 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
     var showVehicleDialog by remember { mutableStateOf(false) }
     var editingVehicle by remember { mutableStateOf<Vehicle?>(null) }
 
+    var showThaiFuelPricesDialog by remember { mutableStateOf(false) }
+    var showTripCalculatorDialog by remember { mutableStateOf(false) }
+
     val handleAddEntryOption: (AddEntryOption) -> Unit = { option ->
         when (option) {
             AddEntryOption.FUEL -> {
@@ -537,6 +540,8 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             activeVehicle = state.activeVehicle,
                             periodFilter = state.periodFilter,
                             availableYears = state.availableYears,
+                            monthlyBudgetThb = state.monthlyBudgetThb,
+                            currentMonthSpend = state.currentMonthSpend,
                             summary = state.summary,
                             fuelLogs = state.computedFuelLogs,
                             expenses = state.expenses,
@@ -553,6 +558,9 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             },
                             onLoadDemoData = onLoadDemo,
                             onSelectAddEntryOption = handleAddEntryOption,
+                            onSaveMonthlyBudget = viewModel::setMonthlyBudget,
+                            onOpenThaiFuelPrices = { showThaiFuelPricesDialog = true },
+                            onOpenTripCalculator = { showTripCalculatorDialog = true },
                             onOpenFuelTab = { currentTab = MainTab.FUEL },
                             onOpenExpensesTab = { currentTab = MainTab.EXPENSES },
                             onOpenRemindersTab = { currentTab = MainTab.REMINDERS }
@@ -756,6 +764,21 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                         showVehicleDialog = false
                         editingVehicle = null
                     }
+                )
+            }
+
+            if (showThaiFuelPricesDialog) {
+                com.fuellog.app.ui.components.ThaiFuelPricesDialog(
+                    onDismiss = { showThaiFuelPricesDialog = false }
+                )
+            }
+
+            if (showTripCalculatorDialog) {
+                com.fuellog.app.ui.components.TripCalculatorDialog(
+                    defaultKmPerUnit = state.summary.avgKmPerLiter,
+                    defaultPricePerUnit = state.summary.avgPricePerLiter,
+                    isEvVehicle = state.activeVehicle?.fuelType?.isElectric == true,
+                    onDismiss = { showTripCalculatorDialog = false }
                 )
             }
         }

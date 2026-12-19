@@ -48,12 +48,45 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.fuellog.app.domain.ParsedReceiptData
+import com.fuellog.app.domain.ReceiptOcrParser
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.coroutines.resume
 import kotlin.math.max
+
+/**
+ * Runs on-device ML Kit Text Recognition on a saved receipt image and parses fuel/expense fields.
+ */
+suspend fun scanReceiptWithMlKit(context: Context, photoPath: String): ParsedReceiptData? {
+    val file = File(photoPath)
+    if (!file.exists()) return null
+    val rawText = suspendCancellableCoroutine<String?> { cont ->
+        runCatching {
+            val image = InputImage.fromFilePath(context, Uri.fromFile(file))
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            recognizer.process(image)
+                .addOnSuccessListener { visionText ->
+                    recognizer.close()
+                    if (cont.isActive) cont.resume(visionText.text)
+                }
+                .addOnFailureListener {
+                    recognizer.close()
+                    if (cont.isActive) cont.resume(null)
+                }
+        }.onFailure {
+            if (cont.isActive) cont.resume(null)
+        }
+    }
+    return rawText?.takeIf { it.isNotBlank() }?.let { ReceiptOcrParser.parse(it) }
+}
 
 /**
  * Decodes, downscales (max 1280px), and compresses a picked receipt photo into private app storage.
@@ -104,15 +137,34 @@ fun ReceiptAttachmentRow(
     photoPath: String?,
     isTh: Boolean,
     onPhotoPicked: (String) -> Unit,
-    onRemovePhoto: () -> Unit
+    onRemovePhoto: () -> Unit,
+    onOcrParsed: ((ParsedReceiptData) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var previewBitmap by remember(photoPath) { mutableStateOf<ImageBitmap?>(null) }
     var showFullScreen by remember { mutableStateOf(false) }
+    var isScanningOcr by remember { mutableStateOf(false) }
+    var ocrStatusText by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(photoPath) {
         previewBitmap = if (photoPath.isNullOrBlank()) null else loadReceiptBitmap(photoPath, 360)
+    }
+
+    fun runOcrScan(path: String) {
+        if (onOcrParsed == null) return
+        scope.launch {
+            isScanningOcr = true
+            ocrStatusText = if (isTh) "กำลังสแกนตัวเลขจากสลิป..." else "Scanning receipt..."
+            val parsed = scanReceiptWithMlKit(context, path)
+            isScanningOcr = false
+            if (parsed != null && (parsed.totalCost != null || parsed.liters != null || parsed.pricePerLiter != null || parsed.stationName != null)) {
+                onOcrParsed(parsed)
+                ocrStatusText = if (isTh) "✓ กรอกข้อมูลจากสลิปให้อัตโนมัติแล้ว" else "✓ Auto-filled fields from receipt"
+            } else {
+                ocrStatusText = if (isTh) "ไม่พบตัวเลขชัดเจนในรูป สามารถกรอกเองได้" else "Could not detect numbers clearly"
+            }
+        }
     }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -123,6 +175,9 @@ fun ReceiptAttachmentRow(
                 val savedPath = saveReceiptImageFromUri(context, uri)
                 if (savedPath != null) {
                     onPhotoPicked(savedPath)
+                    if (onOcrParsed != null) {
+                        runOcrScan(savedPath)
+                    }
                 }
             }
         }
@@ -150,11 +205,19 @@ fun ReceiptAttachmentRow(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = if (!photoPath.isNullOrBlank()) {
-                    if (isTh) "เปลี่ยนรูปสลิป / ใบเสร็จ" else "Change Receipt Photo"
+                    if (isTh) "เปลี่ยนรูปสลิป / สแกนใหม่" else "Change / Rescan Receipt"
                 } else {
-                    if (isTh) "แนบรูปสลิป / ใบเสร็จ" else "Attach Receipt / Slip Photo"
+                    if (isTh) "แนบ & สแกนรูปสลิปอัตโนมัติ (OCR)" else "Attach & Auto-Scan Receipt (OCR)"
                 },
                 style = MaterialTheme.typography.labelLarge
+            )
+        }
+
+        if (!ocrStatusText.isNullOrBlank()) {
+            Text(
+                text = ocrStatusText!!,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isScanningOcr) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
             )
         }
 

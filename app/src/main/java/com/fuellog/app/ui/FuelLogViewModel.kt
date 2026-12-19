@@ -36,6 +36,8 @@ data class FuelLogUiState(
     val language: AppLanguage = AppLanguage.TH,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val appLockEnabled: Boolean = false,
+    val monthlyBudgetThb: Double? = null,
+    val currentMonthSpend: Double = 0.0,
     val vehicles: List<Vehicle> = emptyList(),
     val activeVehicle: Vehicle? = null,
     val periodFilter: PeriodFilter = PeriodFilter(mode = PeriodMode.ALL_TIME),
@@ -82,12 +84,20 @@ class FuelLogViewModel(
         if (active == null) flowOf(emptyList()) else repository.observeReminders(active.id)
     }
 
+    private data class PrefsBundle(
+        val language: AppLanguage,
+        val themeMode: AppThemeMode,
+        val appLockEnabled: Boolean,
+        val monthlyBudgetThb: Double?
+    )
+
     private val prefsFlow = combine(
         preferences.language,
         preferences.themeMode,
-        preferences.appLockEnabled
-    ) { language, themeMode, appLock ->
-        Triple(language, themeMode, appLock)
+        preferences.appLockEnabled,
+        preferences.monthlyBudgetThb
+    ) { language, themeMode, appLock, budget ->
+        PrefsBundle(language, themeMode, appLock, budget)
     }
 
     private val baseDataFlow = combine(
@@ -96,11 +106,12 @@ class FuelLogViewModel(
         activeFuelEntriesFlow,
         activeExpenseEntriesFlow,
         activeRemindersFlow
-    ) { prefsTriple, vehiclePair, fuelEntries, expenseEntries, reminders ->
+    ) { prefs, vehiclePair, fuelEntries, expenseEntries, reminders ->
         BaseSnapshot(
-            language = prefsTriple.first,
-            themeMode = prefsTriple.second,
-            appLockEnabled = prefsTriple.third,
+            language = prefs.language,
+            themeMode = prefs.themeMode,
+            appLockEnabled = prefs.appLockEnabled,
+            monthlyBudgetThb = prefs.monthlyBudgetThb,
             vehicles = vehiclePair.first,
             activeVehicle = vehiclePair.second,
             fuelEntries = fuelEntries,
@@ -179,10 +190,24 @@ class FuelLogViewModel(
             }
         }.sortedDescending()
 
+        val currentMonthFilter = PeriodFilter(
+            mode = PeriodMode.MONTHLY,
+            year = currentYear,
+            month = cal.get(java.util.Calendar.MONTH)
+        )
+        val currentMonthSpend = snapshot.fuelEntries
+            .filter { currentMonthFilter.matches(it.timestamp) }
+            .sumOf { it.totalCost } +
+            snapshot.expenseEntries
+                .filter { currentMonthFilter.matches(it.timestamp) }
+                .sumOf { it.amount }
+
         FuelLogUiState(
             language = snapshot.language,
             themeMode = snapshot.themeMode,
             appLockEnabled = snapshot.appLockEnabled,
+            monthlyBudgetThb = snapshot.monthlyBudgetThb,
+            currentMonthSpend = currentMonthSpend,
             vehicles = snapshot.vehicles,
             activeVehicle = snapshot.activeVehicle,
             periodFilter = periodFilter,
@@ -278,6 +303,7 @@ class FuelLogViewModel(
         val language: AppLanguage,
         val themeMode: AppThemeMode,
         val appLockEnabled: Boolean,
+        val monthlyBudgetThb: Double?,
         val vehicles: List<Vehicle>,
         val activeVehicle: Vehicle?,
         val fuelEntries: List<FuelEntry>,
@@ -331,6 +357,12 @@ class FuelLogViewModel(
     fun setAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferences.setAppLockEnabled(enabled)
+        }
+    }
+
+    fun setMonthlyBudget(amount: Double?) {
+        viewModelScope.launch {
+            preferences.setMonthlyBudgetThb(amount)
         }
     }
 

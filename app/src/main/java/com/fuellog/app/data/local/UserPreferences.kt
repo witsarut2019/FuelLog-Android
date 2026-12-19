@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -41,6 +42,7 @@ class UserPreferences(private val context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val MONTHLY_BUDGET_THB = doublePreferencesKey("monthly_budget_thb")
     }
 
     val selectedVehicleId: Flow<Long?> = context.dataStore.data.map { prefs ->
@@ -57,6 +59,10 @@ class UserPreferences(private val context: Context) {
 
     val appLockEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
         prefs[Keys.APP_LOCK_ENABLED] ?: false
+    }
+
+    val monthlyBudgetThb: Flow<Double?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.MONTHLY_BUDGET_THB]
     }
 
     suspend fun setSelectedVehicleId(vehicleId: Long?) {
@@ -84,6 +90,16 @@ class UserPreferences(private val context: Context) {
     suspend fun setAppLockEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.APP_LOCK_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setMonthlyBudgetThb(amount: Double?) {
+        context.dataStore.edit { prefs ->
+            if (amount == null || amount <= 0.0) {
+                prefs.remove(Keys.MONTHLY_BUDGET_THB)
+            } else {
+                prefs[Keys.MONTHLY_BUDGET_THB] = amount
+            }
         }
     }
 }
