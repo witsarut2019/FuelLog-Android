@@ -37,12 +37,21 @@ import com.fuellog.app.data.model.ExpenseCategory
 import java.util.Locale
 
 enum class FuelBrand {
-    PTT, BANGCHAK, CALTEX, SHELL, PT, SUSCO, ESSO, GENERIC
+    PTT, BANGCHAK, CALTEX, SHELL, PT, SUSCO, ESSO,
+    EV_PLUZ, PEA_VOLTA, EA_ANYWHERE, ELEX_EGAT, TESLA_SC, REVER, HOME_EV,
+    GENERIC
 }
 
 fun detectFuelBrand(stationName: String): FuelBrand {
     val s = stationName.lowercase(Locale.US)
     return when {
+        s.contains("pluz") || s.contains("ev station") -> FuelBrand.EV_PLUZ
+        s.contains("volta") || s.contains("pea") -> FuelBrand.PEA_VOLTA
+        s.contains("ea anywhere") || s.contains("anywhere") -> FuelBrand.EA_ANYWHERE
+        s.contains("elex") || s.contains("egat") -> FuelBrand.ELEX_EGAT
+        s.contains("tesla") || s.contains("supercharger") -> FuelBrand.TESLA_SC
+        s.contains("rever") || s.contains("sharger") -> FuelBrand.REVER
+        s.contains("home") || s.contains("wallbox") || s.contains("ที่บ้าน") || s.contains("บ้าน") -> FuelBrand.HOME_EV
         s.contains("ptt") || s.contains("ปตท") -> FuelBrand.PTT
         s.contains("bangchak") || s.contains("บางจาก") || s.contains("bcp") -> FuelBrand.BANGCHAK
         s.contains("caltex") || s.contains("คาลเท็กซ์") -> FuelBrand.CALTEX
@@ -63,19 +72,39 @@ private fun fuelBrandLogoRes(brand: FuelBrand): Int? = when (brand) {
     FuelBrand.PT -> R.drawable.logo_station_pt
     FuelBrand.SUSCO -> R.drawable.logo_station_susco
     FuelBrand.ESSO -> R.drawable.logo_station_esso
-    FuelBrand.GENERIC -> null
+    else -> null
+}
+
+private data class EvBadgeStyle(
+    val shortLabel: String,
+    val startColor: Color,
+    val endColor: Color
+)
+
+private fun evBadgeStyle(brand: FuelBrand): EvBadgeStyle? = when (brand) {
+    FuelBrand.EV_PLUZ -> EvBadgeStyle("PluZ", Color(0xFF005EB8), Color(0xFF06B6D4))
+    FuelBrand.PEA_VOLTA -> EvBadgeStyle("PEA", Color(0xFF6B21A8), Color(0xFFD946EF))
+    FuelBrand.EA_ANYWHERE -> EvBadgeStyle("EA", Color(0xFF047857), Color(0xFF10B981))
+    FuelBrand.ELEX_EGAT -> EvBadgeStyle("EleX", Color(0xFF1E3A8A), Color(0xFFEAB308))
+    FuelBrand.TESLA_SC -> EvBadgeStyle("T⚡", Color(0xFFB91C1C), Color(0xFFEF4444))
+    FuelBrand.REVER -> EvBadgeStyle("REV", Color(0xFF0F172A), Color(0xFF0284C7))
+    FuelBrand.HOME_EV -> EvBadgeStyle("HOME", Color(0xFF065F46), Color(0xFF14B8A6))
+    else -> null
 }
 
 /**
- * Official Thai gas station brand logo badge (PTT, Bangchak, Caltex, Shell, PT, SUSCO, Esso).
+ * Official Thai gas station brand logo badge (PTT, Bangchak, Caltex, Shell, PT, SUSCO, Esso)
+ * AND Thai EV charging network badges (EV Station PluZ, PEA VOLTA, EA Anywhere, EleX, Tesla, RÊVER, Home).
  */
 @Composable
 fun FuelStationBadge(
     stationName: String,
-    size: Dp = 42.dp
+    size: Dp = 42.dp,
+    isElectric: Boolean = false
 ) {
     val brand = detectFuelBrand(stationName)
     val logoRes = fuelBrandLogoRes(brand)
+    val evStyle = evBadgeStyle(brand)
     val cornerRadius = if (size <= 28.dp) 7.dp else 12.dp
 
     if (logoRes != null) {
@@ -99,19 +128,49 @@ fun FuelStationBadge(
                 modifier = Modifier.fillMaxSize()
             )
         }
+    } else if (evStyle != null) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+                .background(Brush.linearGradient(listOf(evStyle.startColor, evStyle.endColor))),
+            contentAlignment = Alignment.Center
+        ) {
+            if (size <= 24.dp) {
+                Icon(
+                    imageVector = Icons.Filled.BatteryChargingFull,
+                    contentDescription = evStyle.shortLabel,
+                    tint = Color.White,
+                    modifier = Modifier.size(size * 0.65f)
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = evStyle.shortLabel,
+                        color = Color.White,
+                        fontSize = if (size >= 40.dp) 10.sp else 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     } else {
         Box(
             modifier = Modifier
                 .size(size)
                 .clip(RoundedCornerShape(cornerRadius))
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(
+                    if (isElectric) Color(0xFF0284C7).copy(alpha = 0.16f)
+                    else MaterialTheme.colorScheme.primaryContainer
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.LocalGasStation,
+                imageVector = if (isElectric) Icons.Filled.BatteryChargingFull else Icons.Filled.LocalGasStation,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(size * 0.52f)
+                tint = if (isElectric) Color(0xFF0284C7) else MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(size * 0.54f)
             )
         }
     }

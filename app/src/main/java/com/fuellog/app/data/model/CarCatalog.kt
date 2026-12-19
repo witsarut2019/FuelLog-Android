@@ -55,6 +55,12 @@ object CarCatalog {
         CarBrandInfo("ford", "Ford", 0xFF1D4ED8),
         CarBrandInfo("byd", "BYD", 0xFF0284C7),
         CarBrandInfo("mg", "MG", 0xFFBE123C),
+        CarBrandInfo("deepal", "Deepal", 0xFF0EA5E9),
+        CarBrandInfo("aion", "AION", 0xFF06B6D4),
+        CarBrandInfo("ora", "GWM ORA", 0xFF10B981),
+        CarBrandInfo("neta", "NETA", 0xFF2563EB),
+        CarBrandInfo("zeekr", "Zeekr", 0xFF0F172A),
+        CarBrandInfo("volvo", "Volvo", 0xFF1E3A8A),
         CarBrandInfo("suzuki", "Suzuki", 0xFF2563EB),
         CarBrandInfo("tesla", "Tesla", 0xFF18181B),
         CarBrandInfo("bmw", "BMW", 0xFF1E40AF),
@@ -113,13 +119,39 @@ object CarCatalog {
 
         // BYD
         CarModelSpec("byd_seal", "byd", "BYD Seal", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.EV, 82.5, 0xFF0284C7),
+        CarModelSpec("byd_sealion7", "byd", "BYD Sealion 7", CarBodyStyle.CROSSOVER, R.drawable.car_byd_seal, FuelType.EV, 82.5, 0xFF334155),
         CarModelSpec("byd_atto3", "byd", "BYD Atto 3", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.EV, 60.5, 0xFFE2E8F0),
         CarModelSpec("byd_dolphin", "byd", "BYD Dolphin", CarBodyStyle.HATCHBACK, R.drawable.car_toyota_yaris, FuelType.EV, 44.9, 0xFF0284C7),
+        CarModelSpec("byd_m6", "byd", "BYD M6", CarBodyStyle.MPV, R.drawable.car_mitsubishi_xpander, FuelType.EV, 71.8, 0xFF94A3B8),
 
         // MG
         CarModelSpec("mg_4", "mg", "MG4 Electric", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.EV, 51.0, 0xFF0284C7),
         CarModelSpec("mg_zs", "mg", "MG ZS", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.GASOHOL_95, 48.0, 0xFFB91C1C),
         CarModelSpec("mg_5", "mg", "MG5", CarBodyStyle.SEDAN, R.drawable.car_honda_civic, FuelType.GASOHOL_95, 45.0, 0xFFB45309),
+
+        // Deepal
+        CarModelSpec("deepal_s07", "deepal", "Deepal S07", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.EV, 66.8, 0xFF0284C7),
+        CarModelSpec("deepal_l07", "deepal", "Deepal L07", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.EV, 66.8, 0xFF334155),
+
+        // AION
+        CarModelSpec("aion_yplus", "aion", "AION Y Plus", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.EV, 63.2, 0xFFE2E8F0),
+        CarModelSpec("aion_es", "aion", "AION ES", CarBodyStyle.SEDAN, R.drawable.car_byd_seal, FuelType.EV, 55.2, 0xFF18181B),
+
+        // GWM ORA
+        CarModelSpec("ora_goodcat", "ora", "ORA Good Cat", CarBodyStyle.HATCHBACK, R.drawable.car_toyota_yaris, FuelType.EV, 57.7, 0xFF0F766E),
+        CarModelSpec("ora_07", "ora", "ORA 07", CarBodyStyle.EV_FASTBACK, R.drawable.car_byd_seal, FuelType.EV, 83.5, 0xFFE2E8F0),
+
+        // NETA
+        CarModelSpec("neta_vii", "neta", "NETA V-II", CarBodyStyle.HATCHBACK, R.drawable.car_toyota_yaris, FuelType.EV, 36.1, 0xFF0284C7),
+        CarModelSpec("neta_x", "neta", "NETA X", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.EV, 62.0, 0xFF334155),
+
+        // Zeekr
+        CarModelSpec("zeekr_x", "zeekr", "Zeekr X", CarBodyStyle.CROSSOVER, R.drawable.car_byd_seal, FuelType.EV, 66.0, 0xFF18181B),
+        CarModelSpec("zeekr_009", "zeekr", "Zeekr 009", CarBodyStyle.MPV, R.drawable.car_mitsubishi_xpander, FuelType.EV, 116.0, 0xFF18181B),
+
+        // Volvo
+        CarModelSpec("volvo_ex30", "volvo", "Volvo EX30", CarBodyStyle.CROSSOVER, R.drawable.car_honda_hrv, FuelType.EV, 69.0, 0xFF0284C7),
+        CarModelSpec("volvo_xc40_ev", "volvo", "Volvo EX40 / XC40 EV", CarBodyStyle.SUV, R.drawable.car_honda_hrv, FuelType.EV, 82.0, 0xFF334155),
 
         // Suzuki
         CarModelSpec("suzuki_swift", "suzuki", "Suzuki Swift", CarBodyStyle.HATCHBACK, R.drawable.car_toyota_yaris, FuelType.GASOHOL_95, 37.0, 0xFF1D4ED8),
@@ -185,10 +217,24 @@ object CarCatalog {
             combined.contains("navara") -> findModel("nissan_navara")
             combined.contains("ranger") -> findModel("ford_ranger")
             combined.contains("everest") -> findModel("ford_everest")
+            combined.contains("sealion") -> findModel("byd_sealion7")
             combined.contains("seal") -> findModel("byd_seal")
             combined.contains("atto") -> findModel("byd_atto3")
             combined.contains("dolphin") -> findModel("byd_dolphin")
+            combined.contains("byd m6") -> findModel("byd_m6")
             combined.contains("mg4") -> findModel("mg_4")
+            combined.contains("s07") -> findModel("deepal_s07")
+            combined.contains("l07") -> findModel("deepal_l07")
+            combined.contains("aion y") -> findModel("aion_yplus")
+            combined.contains("aion es") -> findModel("aion_es")
+            combined.contains("good cat") -> findModel("ora_goodcat")
+            combined.contains("ora 07") -> findModel("ora_07")
+            combined.contains("neta x") -> findModel("neta_x")
+            combined.contains("neta") -> findModel("neta_vii")
+            combined.contains("zeekr 009") -> findModel("zeekr_009")
+            combined.contains("zeekr") -> findModel("zeekr_x")
+            combined.contains("ex30") -> findModel("volvo_ex30")
+            combined.contains("ex40") || combined.contains("xc40") -> findModel("volvo_xc40_ev")
             combined.contains("swift") -> findModel("suzuki_swift")
             combined.contains("ertiga") -> findModel("suzuki_ertiga")
             combined.contains("model 3") -> findModel("tesla_model3")

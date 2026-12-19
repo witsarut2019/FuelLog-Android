@@ -276,6 +276,9 @@ fun FuelEntryDialog(
     var latitude by remember { mutableStateOf(existing?.latitude) }
     var longitude by remember { mutableStateOf(existing?.longitude) }
     var receiptPhotoPath by remember { mutableStateOf(existing?.receiptPhotoPath) }
+    var chargeType by remember { mutableStateOf(existing?.chargeType ?: "DC_FAST") }
+    var socStartText by remember { mutableStateOf(existing?.socStartPercent?.toString() ?: "") }
+    var socEndText by remember { mutableStateOf(existing?.socEndPercent?.toString() ?: "") }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -539,17 +542,29 @@ fun FuelEntryDialog(
                     Switch(checked = isMissedPrevious, onCheckedChange = { isMissedPrevious = it })
                 }
 
-                // Quick Thai Gas Station Chips (1-tap selection with official logos)
-                val quickStations = remember(isTh) {
-                    listOf(
-                        if (isTh) "PTT ปตท." else "PTT Station",
-                        if (isTh) "บางจาก" else "Bangchak",
-                        if (isTh) "เชลล์" else "Shell",
-                        if (isTh) "คาลเท็กซ์" else "Caltex",
-                        "PT",
-                        "SUSCO",
-                        "Esso"
-                    )
+                // Quick Station Chips: Thai EV Charging Networks when EV, or Thai Gas Stations when ICE/Hybrid
+                val quickStations = remember(isTh, isEv) {
+                    if (isEv) {
+                        listOf(
+                            "EV Station PluZ",
+                            "PEA VOLTA",
+                            "EA Anywhere",
+                            "EleX by EGAT",
+                            "Tesla Supercharger",
+                            "RÊVERSHARGER",
+                            if (isTh) "ชาร์จที่บ้าน (Home)" else "Home Wallbox"
+                        )
+                    } else {
+                        listOf(
+                            if (isTh) "PTT ปตท." else "PTT Station",
+                            if (isTh) "บางจาก" else "Bangchak",
+                            if (isTh) "เชลล์" else "Shell",
+                            if (isTh) "คาลเท็กซ์" else "Caltex",
+                            "PT",
+                            "SUSCO",
+                            "Esso"
+                        )
+                    }
                 }
                 androidx.compose.foundation.lazy.LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -559,11 +574,17 @@ fun FuelEntryDialog(
                         val isSelected = stationName.equals(stName, ignoreCase = true)
                         androidx.compose.material3.FilterChip(
                             selected = isSelected,
-                            onClick = { stationName = stName },
+                            onClick = {
+                                stationName = stName
+                                if (isEv && (stName.contains("บ้าน") || stName.contains("Home", true))) {
+                                    chargeType = "HOME_AC"
+                                }
+                            },
                             leadingIcon = {
                                 com.fuellog.app.ui.components.FuelStationBadge(
                                     stationName = stName,
-                                    size = 20.dp
+                                    size = 20.dp,
+                                    isElectric = isEv
                                 )
                             },
                             label = {
@@ -576,12 +597,142 @@ fun FuelEntryDialog(
                     }
                 }
 
+                // EV-Specific Section: Charging Mode (Home AC / Public AC / DC Fast), Battery SoC %, & Thai Electricity Rate Presets
+                if (isEv) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF0284C7).copy(alpha = 0.08f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (isTh) "⚡ ข้อมูลการชาร์จ EV" else "⚡ EV Charging Details",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0284C7)
+                            )
+
+                            // Charge Mode Chips
+                            val chargeModes = remember(isTh) {
+                                listOf(
+                                    "HOME_AC" to (if (isTh) "Home AC" else "Home AC"),
+                                    "PUBLIC_AC" to (if (isTh) "Public AC" else "Public AC"),
+                                    "DC_FAST" to (if (isTh) "DC Fast" else "DC Fast")
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                chargeModes.forEach { (key, label) ->
+                                    androidx.compose.material3.FilterChip(
+                                        selected = chargeType == key,
+                                        onClick = { chargeType = key },
+                                        label = {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            // 1-Tap Thai EV Electricity Rate Presets
+                            val evRates = remember(isTh) {
+                                listOf(
+                                    (if (isTh) "TOU Off-Peak ฿2.63" else "TOU Off-Peak ฿2.63") to 2.63,
+                                    (if (isTh) "บ้านปกติ ฿4.20" else "Home Std ฿4.20") to 4.20,
+                                    (if (isTh) "TOU On-Peak ฿5.80" else "TOU On-Peak ฿5.80") to 5.80,
+                                    (if (isTh) "DC Fast ฿7.50" else "DC Fast ฿7.50") to 7.50
+                                )
+                            }
+                            androidx.compose.foundation.lazy.LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(evRates.size) { idx ->
+                                    val (rateLabel, rateVal) = evRates[idx]
+                                    androidx.compose.material3.AssistChip(
+                                        onClick = {
+                                            pricePerLiterText = formatNumInput(rateVal)
+                                            val l = litersText.toDoubleOrNull()
+                                            val t = totalCostText.toDoubleOrNull()
+                                            if (l != null && l > 0) {
+                                                totalCostText = formatNumInput(l * rateVal)
+                                            } else if (t != null && t > 0) {
+                                                litersText = formatNumInput(t / rateVal)
+                                            }
+                                        },
+                                        label = {
+                                            Text(
+                                                text = rateLabel,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+
+                            // Battery SoC % Start -> End
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = socStartText,
+                                    onValueChange = { v ->
+                                        val digits = v.filter { it.isDigit() }.take(3)
+                                        val num = digits.toIntOrNull()
+                                        if (digits.isEmpty() || (num != null && num in 0..100)) {
+                                            socStartText = digits
+                                        }
+                                    },
+                                    label = { Text(if (isTh) "แบตก่อนชาร์จ (%)" else "Battery Start (%)") },
+                                    placeholder = { Text("20") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = socEndText,
+                                    onValueChange = { v ->
+                                        val digits = v.filter { it.isDigit() }.take(3)
+                                        val num = digits.toIntOrNull()
+                                        if (digits.isEmpty() || (num != null && num in 0..100)) {
+                                            socEndText = digits
+                                        }
+                                    },
+                                    label = { Text(if (isTh) "แบตหลังชาร์จ (%)" else "Battery End (%)") },
+                                    placeholder = { Text("80") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Station & Notes
                 OutlinedTextField(
                     value = stationName,
                     onValueChange = { stationName = it },
-                    label = { Text(strings.stationLabel) },
-                    placeholder = { Text(strings.stationPlaceholder) },
+                    label = {
+                        Text(
+                            if (isEv) (if (isTh) "สถานีชาร์จ EV / ชาร์จที่บ้าน" else "EV Charging Station")
+                            else strings.stationLabel
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            if (isEv) (if (isTh) "เช่น EV Station PluZ, PEA VOLTA" else "e.g. EV Station PluZ, Home")
+                            else strings.stationPlaceholder
+                        )
+                    },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -705,7 +856,10 @@ fun FuelEntryDialog(
                             notes = notes.trim(),
                             latitude = latitude,
                             longitude = longitude,
-                            receiptPhotoPath = receiptPhotoPath
+                            receiptPhotoPath = receiptPhotoPath,
+                            chargeType = if (isEv) chargeType else null,
+                            socStartPercent = if (isEv) socStartText.toIntOrNull() else null,
+                            socEndPercent = if (isEv) socEndText.toIntOrNull() else null
                         )
                         if (odometerIssue != null) {
                             pendingConfirmEntry = entry

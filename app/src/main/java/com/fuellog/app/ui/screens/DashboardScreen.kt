@@ -261,12 +261,15 @@ fun DashboardScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         summary.avgKmPerLiter?.let { avg ->
+                            val heroUnit = if (activeVehicle.fuelType.isElectric) {
+                                if (strings.language == AppLanguage.TH) "กม./kWh" else "km/kWh"
+                            } else strings.unitKmPerLiter
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = Color.White.copy(alpha = 0.14f)
                             ) {
                                 Text(
-                                    text = "${strings.formatDecimal(avg, 1)} ${strings.unitKmPerLiter}",
+                                    text = "${strings.formatDecimal(avg, 1)} $heroUnit",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF5EEAD4),
                                     fontWeight = FontWeight.Bold,
@@ -458,20 +461,97 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
 
+                    val priceUnit = if (isEvVehicle) "฿/kWh" else strings.unitPerLiter
                     val avgPriceText = summary.avgPricePerLiter?.let {
-                        "${strings.formatDecimal(it, 2)} ${strings.unitPerLiter}"
+                        "${strings.formatDecimal(it, 2)} $priceUnit"
                     } ?: "—"
                     val bestWorstText = if (summary.bestKmPerLiter != null && summary.worstKmPerLiter != null) {
                         "${strings.formatDecimal(summary.bestKmPerLiter, 1)} / ${strings.formatDecimal(summary.worstKmPerLiter, 1)}"
                     } else null
                     StatCard(
-                        title = strings.avgFuelPrice,
+                        title = if (isEvVehicle) {
+                            if (strings.language == AppLanguage.TH) "ค่าไฟเฉลี่ย" else "Avg Energy Price"
+                        } else strings.avgFuelPrice,
                         value = avgPriceText,
                         subtitle = bestWorstText?.let { "${strings.bestWorstConsumption}: $it" },
                         accentColor = Color(0xFF6366F1),
                         icon = Icons.Filled.LocalOffer,
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+        }
+
+        // 5b. EV vs Gas Savings Card (shown for EV vehicles with recorded distance)
+        if (activeVehicle.fuelType.isElectric && summary.totalDistanceKm > 0.0) {
+            item {
+                val isTh = strings.language == AppLanguage.TH
+                // Benchmark: typical Thai ICE car 14 km/L @ ฿36/L (≈ ฿2.57/km)
+                val benchmarkGasKmPerL = 14.0
+                val benchmarkGasPrice = 36.0
+                val equivalentGasCost = (summary.totalDistanceKm / benchmarkGasKmPerL) * benchmarkGasPrice
+                val savedBaht = (equivalentGasCost - summary.totalFuelCost).coerceAtLeast(0.0)
+                val evCostPerKm = summary.totalFuelCost / summary.totalDistanceKm
+                val gasCostPerKm = benchmarkGasPrice / benchmarkGasKmPerL
+                val savedPercent = if (equivalentGasCost > 0.0) ((savedBaht / equivalentGasCost) * 100.0).toInt() else 0
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFF10B981).copy(alpha = 0.12f)
+                    ),
+                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isTh) "⚡ ประหยัดกว่ารถน้ำมัน" else "⚡ EV vs Gas Savings",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF047857)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color(0xFF10B981)
+                            ) {
+                                Text(
+                                    text = if (isTh) "ประหยัด $savedPercent%" else "Save $savedPercent%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = strings.formatCurrency(savedBaht),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF065F46)
+                        )
+
+                        Text(
+                            text = if (isTh) {
+                                "ค่าไฟจริง ${strings.formatDecimal(evCostPerKm, 2)} ฿/กม. เทียบรถน้ำมัน ~${strings.formatDecimal(gasCostPerKm, 2)} ฿/กม. (อ้างอิง 14 กม./ล. • ฿36/ล.)"
+                            } else {
+                                "Actual EV ${strings.formatDecimal(evCostPerKm, 2)} ฿/km vs Gas ~${strings.formatDecimal(gasCostPerKm, 2)} ฿/km (14 km/L @ ฿36/L)"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

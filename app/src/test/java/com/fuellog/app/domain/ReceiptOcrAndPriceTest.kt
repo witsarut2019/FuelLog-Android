@@ -87,4 +87,18 @@ class ReceiptOcrAndPriceTest {
         val parsed = ReceiptOcrParser.parse(bankSlip)
         assertEquals(1000.0, parsed.totalCost!!, 0.01)
     }
+
+    @Test
+    fun `CarCatalog resolves popular Thai EV models cleanly`() {
+        val deepal = com.fuellog.app.data.model.CarCatalog.detectModelFromText("Deepal S07")
+        val ora = com.fuellog.app.data.model.CarCatalog.detectModelFromText("ORA Good Cat")
+        val aion = com.fuellog.app.data.model.CarCatalog.detectModelFromText("AION Y Plus")
+        val volvo = com.fuellog.app.data.model.CarCatalog.detectModelFromText("Volvo EX30")
+        assertNotNull(deepal)
+        assertNotNull(ora)
+        assertNotNull(aion)
+        assertNotNull(volvo)
+        assertEquals(FuelType.EV, deepal!!.defaultFuelType)
+        assertEquals(FuelType.EV, ora!!.defaultFuelType)
+    }
 }

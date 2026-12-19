@@ -33,5 +33,8 @@ data class FuelEntry(
     val notes: String = "",
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val receiptPhotoPath: String? = null
+    val receiptPhotoPath: String? = null,
+    val chargeType: String? = null,
+    val socStartPercent: Int? = null,
+    val socEndPercent: Int? = null
 )

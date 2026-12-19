@@ -1,6 +1,7 @@
 package com.fuellog.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -232,6 +233,11 @@ fun FuelLogScreen(
         } else {
             // Compact Summary Header
             item {
+                val isEvList = displayedFuelLogs.isNotEmpty() && displayedFuelLogs.all { it.entry.fuelType.isElectric }
+                val isTh = strings.language == com.fuellog.app.data.local.AppLanguage.TH
+                val effUnit = if (isEvList) (if (isTh) "กม./kWh" else "km/kWh") else strings.unitKmPerLiter
+                val volUnit = if (isEvList) "kWh" else strings.unitLiter
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -251,21 +257,28 @@ fun FuelLogScreen(
                             )
                             Text(
                                 text = summary.avgKmPerLiter?.let {
-                                    "${strings.formatDecimal(it, 2)} ${strings.unitKmPerLiter}"
+                                    "${strings.formatDecimal(it, 2)} $effUnit"
                                 } ?: "—",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
+                            if (isEvList && summary.avgLitersPer100Km != null) {
+                                Text(
+                                    text = "${strings.formatDecimal(summary.avgLitersPer100Km, 1)} kWh/100${if (isTh) "กม." else "km"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                )
+                            }
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = strings.totalFuelUsed,
+                                text = if (isEvList) (if (isTh) "พลังงานรวม" else "Total Energy") else strings.totalFuelUsed,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
                             Text(
-                                text = "${strings.formatDecimal(summary.totalLiters, 1)} ${strings.unitLiter}",
+                                text = "${strings.formatDecimal(summary.totalLiters, 1)} $volUnit",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -273,7 +286,7 @@ fun FuelLogScreen(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = strings.fuelSpend,
+                                text = if (isEvList) (if (isTh) "ค่าชาร์จรวม" else "Charge Spend") else strings.fuelSpend,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -309,6 +322,8 @@ private fun FuelLogCard(
 ) {
     val strings = LocalStrings.current
     val entry = computed.entry
+    val isEv = entry.fuelType.isElectric
+    val unitVol = if (isEv) "kWh" else strings.unitLiter
 
     Card(
         modifier = Modifier
@@ -323,7 +338,11 @@ private fun FuelLogCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FuelStationBadge(stationName = entry.stationName, size = 42.dp)
+                FuelStationBadge(
+                    stationName = entry.stationName,
+                    size = 42.dp,
+                    isElectric = isEv
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -336,16 +355,24 @@ private fun FuelLogCard(
                         )
                         Spacer(Modifier.width(8.dp))
                         val badgeText = when {
+                            isEv && !entry.chargeType.isNullOrBlank() -> when (entry.chargeType) {
+                                "HOME_AC" -> "Home AC"
+                                "PUBLIC_AC" -> "Public AC"
+                                "DC_FAST" -> "DC Fast"
+                                else -> entry.chargeType
+                            }
                             entry.isMissedPrevious -> strings.missedBadge
                             entry.isFullTank -> strings.fullTankBadge
                             else -> strings.partialTankBadge
                         }
                         val badgeBg = when {
+                            isEv -> Color(0xFF0284C7).copy(alpha = 0.14f)
                             entry.isMissedPrevious -> MaterialTheme.colorScheme.errorContainer
                             entry.isFullTank -> MaterialTheme.colorScheme.primaryContainer
                             else -> MaterialTheme.colorScheme.secondaryContainer
                         }
                         val badgeFg = when {
+                            isEv -> Color(0xFF0284C7)
                             entry.isMissedPrevious -> MaterialTheme.colorScheme.onErrorContainer
                             entry.isFullTank -> MaterialTheme.colorScheme.onPrimaryContainer
                             else -> MaterialTheme.colorScheme.onSecondaryContainer
@@ -362,8 +389,11 @@ private fun FuelLogCard(
                             )
                         }
                     }
+                    val socText = if (isEv && entry.socStartPercent != null && entry.socEndPercent != null) {
+                        " • 🔋 ${entry.socStartPercent}% → ${entry.socEndPercent}%"
+                    } else ""
                     Text(
-                        text = "${strings.formatDate(entry.timestamp)} • ${strings.fuelTypeLabel(entry.fuelType)}",
+                        text = "${strings.formatDate(entry.timestamp)} • ${strings.fuelTypeLabel(entry.fuelType)}$socText",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -377,7 +407,7 @@ private fun FuelLogCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = "${strings.formatDecimal(entry.liters, 2)} ${strings.unitLiter} × ${strings.formatDecimal(entry.pricePerLiter, 2)}",
+                        text = "${strings.formatDecimal(entry.liters, 2)} $unitVol × ${strings.formatDecimal(entry.pricePerLiter, 2)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
