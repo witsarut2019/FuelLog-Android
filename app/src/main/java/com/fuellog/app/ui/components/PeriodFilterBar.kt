@@ -71,18 +71,17 @@ fun PeriodFilterBar(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Capsule Segmented Pill Bar
+        // iOS UISegmentedControl style capsule bar
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 PeriodMode.entries.forEach { mode ->
                     val selected = periodFilter.mode == mode
@@ -95,27 +94,28 @@ fun PeriodFilterBar(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(9.dp))
                             .clickable { onSelectMode(mode) },
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(9.dp),
                         color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
                             MaterialTheme.colorScheme.surface
-                        }
+                        } else {
+                            androidx.compose.ui.graphics.Color.Transparent
+                        },
+                        shadowElevation = if (selected) 2.dp else 0.dp
                     ) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
+                                MaterialTheme.colorScheme.onSurface
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             textAlign = TextAlign.Center,
                             maxLines = 1,
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                            modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)
                         )
                     }
                 }
@@ -127,8 +127,7 @@ fun PeriodFilterBar(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                color = MaterialTheme.colorScheme.surface
             ) {
                 Row(
                     modifier = Modifier

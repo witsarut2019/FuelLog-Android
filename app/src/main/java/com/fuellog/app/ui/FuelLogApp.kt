@@ -450,11 +450,11 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                 bottomBar = {
                     Column {
                         HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                            thickness = 0.8.dp
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            thickness = 0.5.dp
                         )
                         NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                             tonalElevation = 0.dp
                         ) {
                             MainTab.entries.forEach { tab ->
@@ -477,7 +477,10 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                                         if (tab == MainTab.REMINDERS && state.urgentReminderCount > 0) {
                                             BadgedBox(
                                                 badge = {
-                                                    Badge {
+                                                    Badge(
+                                                        containerColor = Color(0xFFFF3B30),
+                                                        contentColor = Color.White
+                                                    ) {
                                                         Text(state.urgentReminderCount.toString())
                                                     }
                                                 }
@@ -492,14 +495,16 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (currentTab == tab) FontWeight.Bold else FontWeight.Medium,
+                                            fontWeight = if (currentTab == tab) FontWeight.SemiBold else FontWeight.Normal,
                                             maxLines = 1
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.primary,
                                         selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        indicatorColor = Color.Transparent
                                     )
                                 )
                             }
@@ -511,6 +516,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                         Box {
                             FloatingActionButton(
                                 onClick = { showFabAddMenu = true },
+                                shape = androidx.compose.foundation.shape.CircleShape,
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             ) {

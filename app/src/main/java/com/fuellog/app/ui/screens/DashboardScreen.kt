@@ -302,7 +302,7 @@ fun DashboardScreen(
             )
         }
 
-        // 3b. Quick Tools Strip (Today's Thai Fuel Prices & Trip Cost Calculator)
+        // 3b. iOS Inset Grouped Quick Tools Strip (Today's Thai Fuel Prices & Trip Cost Calculator)
         item {
             val isTh = strings.language == AppLanguage.TH
             Row(
@@ -315,19 +315,18 @@ fun DashboardScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .clickable(onClick = onOpenThaiFuelPrices),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                    color = MaterialTheme.colorScheme.surface
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
                             text = if (isTh) "⛽ ราคาน้ำมันวันนี้" else "⛽ Fuel Prices",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1
                         )
                     }
@@ -338,19 +337,18 @@ fun DashboardScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .clickable(onClick = onOpenTripCalculator),
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                    color = MaterialTheme.colorScheme.surface
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
                             text = if (isTh) "🧮 คำนวณค่าทริป" else "🧮 Trip Split",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1
                         )
                     }
@@ -367,35 +365,70 @@ fun DashboardScreen(
             )
         }
 
-        // 4. Urgent Reminders Alert (only if urgent)
+        // 4. iOS Mini Kanban Reminders Banner (tap to jump straight to Kanban Board)
         if (urgentReminderCount > 0) {
             item {
+                val isTh = strings.language == AppLanguage.TH
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = onOpenRemindersTab),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f)
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.NotificationsActive,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "${strings.upcomingRemindersAlert} ($urgentReminderCount)",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(Color(0xFFFF3B30).copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFF3B30),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "${strings.upcomingRemindersAlert} ($urgentReminderCount)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (isTh) "แตะเพื่อเปิดบอร์ด Kanban เช็กระยะ" else "Tap to open Maintenance Kanban",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFFFF3B30)
+                        ) {
+                            Text(
+                                text = "$urgentReminderCount",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -679,7 +712,11 @@ fun DashboardScreen(
                                             .padding(vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        FuelStationBadge(stationName = entry.stationName, size = 38.dp)
+                                        FuelStationBadge(
+                                            stationName = entry.stationName,
+                                            size = 38.dp,
+                                            isElectric = entry.fuelType.isElectric
+                                        )
                                         Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
@@ -689,8 +726,9 @@ fun DashboardScreen(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            val unitV = if (entry.fuelType.isElectric) "kWh" else strings.unitLiter
                                             Text(
-                                                text = "${strings.formatDate(entry.timestamp)} • ${strings.formatDecimal(entry.liters, 2)} ${strings.unitLiter}",
+                                                text = "${strings.formatDate(entry.timestamp)} • ${strings.formatDecimal(entry.liters, 2)} $unitV",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -702,8 +740,11 @@ fun DashboardScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             item.log.kmPerLiter?.let { kmL ->
+                                                val effU = if (entry.fuelType.isElectric) {
+                                                    if (strings.language == AppLanguage.TH) "กม./kWh" else "km/kWh"
+                                                } else strings.unitKmPerLiter
                                                 Text(
-                                                    text = "${strings.formatDecimal(kmL, 1)} ${strings.unitKmPerLiter}",
+                                                    text = "${strings.formatDecimal(kmL, 1)} $effU",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     fontWeight = FontWeight.SemiBold
