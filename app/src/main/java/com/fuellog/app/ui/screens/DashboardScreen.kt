@@ -126,8 +126,9 @@ fun DashboardScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Minimal Real-Car Photorealistic Motion Hero Stage
+        // 1. Minimal Real-Car Photorealistic Driving Hero Stage
         item {
+            val isCarDrivingState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -135,10 +136,11 @@ fun DashboardScreen(
                     .clip(RoundedCornerShape(24.dp))
                     .clickable(onClick = onOpenVehicleSwitcher)
             ) {
-                // Real photorealistic studio car photo with smooth cinematic Ken Burns motion
+                // Real photorealistic studio car photo with 60fps spinning wheels & road motion
                 RealCarMotionStage(
                     imageRes = carImageRes,
                     accentColor = Color(activeVehicle.colorHex),
+                    isDriving = isCarDrivingState.value,
                     modifier = Modifier.matchParentSize()
                 )
 
@@ -154,6 +156,24 @@ fun DashboardScreen(
                             )
                         )
                 )
+
+                // Subtle Play / Pause driving toggle pill at bottom-right
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.42f),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 12.dp, bottom = 44.dp)
+                        .clip(CircleShape)
+                        .clickable { isCarDrivingState.value = !isCarDrivingState.value }
+                ) {
+                    Text(
+                        text = if (isCarDrivingState.value) "⏸" else "▶",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
 
                 Column(
                     modifier = Modifier
