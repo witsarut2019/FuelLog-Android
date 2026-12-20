@@ -1,10 +1,15 @@
 package com.fuellog.app.ui.components
 
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -236,3 +241,154 @@ fun ThaiFuelPricesDialog(
         }
     }
 }
+
+/**
+ * Real-time scrolling marquee ticker of today's Thai fuel prices with official color-coded grade badges.
+ * Tapping the ticker opens the full ThaiFuelPricesDialog board.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun LiveFuelPriceTicker(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalStrings.current
+    val isTh = strings.language == AppLanguage.TH
+    var board by remember { mutableStateOf<ThaiFuelPriceBoard?>(null) }
+
+    LaunchedEffect(Unit) {
+        board = ThaiFuelPriceService.fetchPrices(forceRefresh = false)
+    }
+
+    val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "liveDot")
+    val dotAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(900),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "liveDotAlpha"
+    )
+
+    val itemsList = board?.items.orEmpty()
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Left pinned LIVE status pill
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFF10B981).copy(alpha = 0.14f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(Color(0xFF10B981).copy(alpha = dotAlpha))
+                    )
+                    Text(
+                        text = if (isTh) "ราคาน้ำมัน" else "LIVE FUEL",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF059669),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(8.dp))
+
+            if (itemsList.isEmpty()) {
+                Text(
+                    text = if (isTh) "กำลังดึงราคาน้ำมันวันนี้..." else "Loading live fuel prices...",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                // Continuous real-time scrolling marquee strip
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            repeatDelayMillis = 0,
+                            initialDelayMillis = 350,
+                            velocity = 44.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsList.forEach { item ->
+                        val style = fuelGradeStyleFromOilName(item.oilName)
+                        val diffColor = when {
+                            item.diffTomorrow > 0.001 -> Color(0xFFDC2626)
+                            item.diffTomorrow < -0.001 -> Color(0xFF16A34A)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(style.bgColor)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = style.shortCode,
+                                    color = style.textColor,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                text = String.format(Locale.US, "฿%.2f", item.priceToday),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                            if (kotlin.math.abs(item.diffTomorrow) > 0.001) {
+                                Text(
+                                    text = if (item.diffTomorrow > 0) {
+                                        String.format(Locale.US, "▲+%.2f", item.diffTomorrow)
+                                    } else {
+                                        String.format(Locale.US, "▼%.2f", item.diffTomorrow)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = diffColor,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(24.dp))
+                }
+            }
+        }
+    }
+}
+

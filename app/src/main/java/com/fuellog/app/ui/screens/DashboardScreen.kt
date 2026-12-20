@@ -295,10 +295,10 @@ fun DashboardScreen(
             )
         }
 
-        // 3. Minimal Add New Entry Dropdown Trigger
+        // 3. Real-Time Scrolling Today's Thai Fuel Price Ticker (tap to open full board)
         item {
-            AddEntryDropdownBar(
-                onSelectOption = onSelectAddEntryOption
+            com.fuellog.app.ui.components.LiveFuelPriceTicker(
+                onClick = onOpenThaiFuelPrices
             )
         }
 
