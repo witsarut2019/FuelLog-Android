@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -340,15 +341,16 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
     }
 
     var isAppUnlocked by remember { mutableStateOf(false) }
+    var showSplashLaunch by remember { mutableStateOf(true) }
 
     FuelLogTheme(darkTheme = isDarkTheme) {
-        if (state.appLockEnabled && !isAppUnlocked) {
-            com.fuellog.app.ui.components.AppLockGate(
-                isTh = state.language == AppLanguage.TH,
-                onUnlocked = { isAppUnlocked = true }
-            )
-            return@FuelLogTheme
-        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (state.appLockEnabled && !isAppUnlocked) {
+                com.fuellog.app.ui.components.AppLockGate(
+                    isTh = state.language == AppLanguage.TH,
+                    onUnlocked = { isAppUnlocked = true }
+                )
+            } else {
         CompositionLocalProvider(LocalStrings provides strings) {
             Scaffold(
                 topBar = {
@@ -785,6 +787,15 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                     defaultPricePerUnit = state.summary.avgPricePerLiter,
                     isEvVehicle = state.activeVehicle?.fuelType?.isElectric == true,
                     onDismiss = { showTripCalculatorDialog = false }
+                )
+            }
+        }
+            }
+
+            if (showSplashLaunch) {
+                com.fuellog.app.ui.components.SplashOverlay(
+                    isTh = state.language == AppLanguage.TH,
+                    onFinished = { showSplashLaunch = false }
                 )
             }
         }
