@@ -7,14 +7,15 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.fuellog.app.data.model.CarDocument
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.FuelEntry
 import com.fuellog.app.data.model.ReminderEntry
 import com.fuellog.app.data.model.Vehicle
 
 @Database(
-    entities = [Vehicle::class, FuelEntry::class, ExpenseEntry::class, ReminderEntry::class],
-    version = 6,
+    entities = [Vehicle::class, FuelEntry::class, ExpenseEntry::class, ReminderEntry::class, CarDocument::class],
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -23,6 +24,7 @@ abstract class FuelLogDatabase : RoomDatabase() {
     abstract fun fuelEntryDao(): FuelEntryDao
     abstract fun expenseEntryDao(): ExpenseEntryDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun carDocumentDao(): CarDocumentDao
 
     companion object {
         @Volatile
@@ -85,6 +87,29 @@ abstract class FuelLogDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `car_documents` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `vehicleId` INTEGER NOT NULL,
+                        `docType` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `policyNumber` TEXT NOT NULL,
+                        `emergencyPhone` TEXT NOT NULL,
+                        `expiryDateMillis` INTEGER,
+                        `photoPath` TEXT,
+                        `notes` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        FOREIGN KEY(`vehicleId`) REFERENCES `vehicles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_car_documents_vehicleId` ON `car_documents` (`vehicleId`)")
+            }
+        }
+
         fun getInstance(context: Context): FuelLogDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -97,7 +122,8 @@ abstract class FuelLogDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
-                        MIGRATION_5_6
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
                     )
                     .build()
                     .also { INSTANCE = it }

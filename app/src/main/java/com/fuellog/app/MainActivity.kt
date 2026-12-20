@@ -7,17 +7,22 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fuellog.app.ui.FuelLogApp
 import com.fuellog.app.ui.FuelLogViewModel
+import com.fuellog.app.widget.FuelLogWidgetProvider
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as FuelLogApplication
+        val openAddFuel = intent?.getBooleanExtra(FuelLogWidgetProvider.EXTRA_OPEN_ADD_FUEL, false) == true
         setContent {
             val viewModel: FuelLogViewModel = viewModel(
                 factory = FuelLogViewModel.factory(app.repository, app.userPreferences)
             )
-            FuelLogApp(viewModel = viewModel)
+            FuelLogApp(
+                viewModel = viewModel,
+                openAddFuelOnLaunch = openAddFuel
+            )
         }
     }
 }

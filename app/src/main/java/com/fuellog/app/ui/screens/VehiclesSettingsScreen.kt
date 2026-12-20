@@ -26,8 +26,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PictureAsPdf
@@ -64,6 +68,8 @@ fun VehiclesSettingsScreen(
     currentLanguage: AppLanguage,
     currentThemeMode: com.fuellog.app.data.local.AppThemeMode = com.fuellog.app.data.local.AppThemeMode.SYSTEM,
     appLockEnabled: Boolean = false,
+    priceAlertEnabled: Boolean = true,
+    lastBackupMillis: Long? = null,
     onSelectVehicle: (Long) -> Unit,
     onAddVehicle: () -> Unit,
     onEditVehicle: (Vehicle) -> Unit,
@@ -71,10 +77,13 @@ fun VehiclesSettingsScreen(
     onChangeLanguage: (AppLanguage) -> Unit,
     onChangeThemeMode: (com.fuellog.app.data.local.AppThemeMode) -> Unit = {},
     onToggleAppLock: (Boolean) -> Unit = {},
+    onTogglePriceAlert: (Boolean) -> Unit = {},
+    onTestPriceAlert: () -> Unit = {},
     onExportCsv: () -> Unit,
     onImportCsv: () -> Unit,
     onExportPdf: () -> Unit = {},
     onExportBackupJson: () -> Unit = {},
+    onShareCloudBackup: () -> Unit = {},
     onImportBackupJson: () -> Unit = {},
     onLoadDemoData: () -> Unit,
     onClearAllData: () -> Unit
@@ -392,15 +401,80 @@ fun VehiclesSettingsScreen(
             }
         }
 
-        // Reports & Full Backup Section (PDF + JSON)
+        // Auto Fuel Price Change Alert (Tomorrow Up/Down)
+        item {
+            val isTh = currentLanguage == AppLanguage.TH
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = androidx.compose.material.icons.Icons.Filled.NotificationsActive,
+                            bgColor = Color(0xFFFF9500).copy(alpha = 0.16f),
+                            iconColor = Color(0xFFFF9500),
+                            size = 40.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isTh) "แจ้งเตือนพรุ่งนี้น้ำมันขึ้น/ลงราคา" else "Tomorrow Fuel Price Alert",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (isTh) "เช็กราคาอัตโนมัติทุกวัน เตือนก่อนขึ้นราคา 05:00 น." else "Daily background check before 05:00 price change",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = priceAlertEnabled,
+                            onCheckedChange = onTogglePriceAlert
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onTestPriceAlert,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isTh) "🔔 เช็กราคาพรุ่งนี้ & ทดสอบแจ้งเตือนตอนนี้" else "🔔 Check Tomorrow's Price Now",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+
+        // Reports & Cloud Drive Backup Section (Google Drive / OneDrive / Dropbox / PDF)
         item {
             val isTh = currentLanguage == AppLanguage.TH
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = if (isTh) "รายงาน PDF และสำรองข้อมูลทั้งแอป" else "PDF Report & Full App Backup",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isTh) "☁️ สำรองข้อมูล Cloud Drive & PDF" else "☁️ Cloud Drive Backup & PDF",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                lastBackupMillis?.let { ts ->
+                    Text(
+                        text = (if (isTh) "ล่าสุด " else "Last ") + strings.formatDate(ts),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -450,21 +524,51 @@ fun VehiclesSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = Icons.Filled.FileUpload,
+                            icon = androidx.compose.material.icons.Icons.Filled.CloudUpload,
                             bgColor = Color(0xFFE0F2FE),
-                            iconColor = Color(0xFF0284C7),
+                            iconColor = Color(0xFF007AFF),
                             size = 40.dp
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isTh) "สำรองข้อมูลทั้งแอป (JSON)" else "Full App Backup (JSON)",
+                                text = if (isTh) "บันทึกสำรองลง Google Drive / OneDrive / เครื่อง" else "Save Backup to Cloud Drive / Device",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (vehicles.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = if (isTh) "สำรองรถทุกคัน น้ำมัน ค่าใช้จ่าย พิกัด และแจ้งเตือนในไฟล์เดียว" else "Backup all vehicles, logs, locations & reminders in one file",
+                                text = if (isTh) "เลือกโฟลเดอร์ Google Drive, OneDrive, Dropbox หรือเครื่องได้โดยตรง" else "Pick any folder in Google Drive, OneDrive, Dropbox, or local storage",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = vehicles.isNotEmpty(), onClick = onShareCloudBackup)
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.fuellog.app.ui.components.MenuIconBadge(
+                            icon = androidx.compose.material.icons.Icons.Filled.Share,
+                            bgColor = Color(0xFFEDE9FE),
+                            iconColor = Color(0xFF6D28D9),
+                            size = 40.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isTh) "แชร์ไฟล์สำรองไปแอป Drive / Dropbox / LINE" else "Share Backup to Drive / Dropbox / Apps",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (vehicles.isNotEmpty()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (isTh) "ส่งไฟล์ .json ขึ้นคลาวด์หรือเก็บไว้ในแอปอื่นใน 1 แตะ" else "Send backup .json straight to Save to Drive, OneDrive, or Dropbox",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -480,7 +584,7 @@ fun VehiclesSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = Icons.Filled.FileDownload,
+                            icon = androidx.compose.material.icons.Icons.Filled.CloudDownload,
                             bgColor = Color(0xFFDCFCE7),
                             iconColor = Color(0xFF15803D),
                             size = 40.dp
@@ -488,12 +592,12 @@ fun VehiclesSettingsScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isTh) "กู้คืนข้อมูลจากไฟล์สำรอง (JSON)" else "Restore Full Backup (JSON)",
+                                text = if (isTh) "กู้คืนข้อมูลจาก Google Drive / OneDrive / เครื่อง" else "Restore Backup from Cloud Drive / Device",
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = if (isTh) "นำเข้าข้อมูลรถและรายการทั้งหมดกลับเข้าแอป" else "Restore all vehicles & records from a FuelLog backup file",
+                                text = if (isTh) "เลือกไฟล์ .json จากคลาวด์ไดรฟ์เพื่อกู้คืนข้อมูลรถทั้งหมด" else "Pick your .json backup from Drive, OneDrive, or Dropbox to restore",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

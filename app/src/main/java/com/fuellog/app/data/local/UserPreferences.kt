@@ -43,6 +43,8 @@ class UserPreferences(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val MONTHLY_BUDGET_THB = doublePreferencesKey("monthly_budget_thb")
+        val PRICE_ALERT_ENABLED = booleanPreferencesKey("price_alert_enabled")
+        val LAST_BACKUP_MILLIS = longPreferencesKey("last_backup_millis")
     }
 
     val selectedVehicleId: Flow<Long?> = context.dataStore.data.map { prefs ->
@@ -63,6 +65,14 @@ class UserPreferences(private val context: Context) {
 
     val monthlyBudgetThb: Flow<Double?> = context.dataStore.data.map { prefs ->
         prefs[Keys.MONTHLY_BUDGET_THB]
+    }
+
+    val priceAlertEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.PRICE_ALERT_ENABLED] ?: true
+    }
+
+    val lastBackupMillis: Flow<Long?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.LAST_BACKUP_MILLIS]
     }
 
     suspend fun setSelectedVehicleId(vehicleId: Long?) {
@@ -100,6 +110,18 @@ class UserPreferences(private val context: Context) {
             } else {
                 prefs[Keys.MONTHLY_BUDGET_THB] = amount
             }
+        }
+    }
+
+    suspend fun setPriceAlertEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.PRICE_ALERT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setLastBackupMillis(millis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_BACKUP_MILLIS] = millis
         }
     }
 }

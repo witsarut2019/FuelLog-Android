@@ -96,6 +96,9 @@ fun DashboardScreen(
     onSaveMonthlyBudget: (Double?) -> Unit = {},
     onOpenThaiFuelPrices: () -> Unit = {},
     onOpenTripCalculator: () -> Unit = {},
+    onOpenGlovebox: () -> Unit = {},
+    onOpenFuelHistoryMap: () -> Unit = {},
+    onOpenVehicleCompare: () -> Unit = {},
     onOpenFuelTab: () -> Unit,
     onOpenExpensesTab: () -> Unit,
     onOpenRemindersTab: () -> Unit
@@ -302,54 +305,35 @@ fun DashboardScreen(
             )
         }
 
-        // 3b. iOS Inset Grouped Quick Tools Strip (Today's Thai Fuel Prices & Trip Cost Calculator)
+        // 3b. iOS Inset Grouped Quick Tools Strip (Trip Split, Glovebox, History Map, Vehicle Compare)
         item {
             val isTh = strings.language == AppLanguage.TH
-            Row(
+            val tools = listOf(
+                Triple(if (isTh) "🧮 ค่าทริป" else "🧮 Trip", onOpenTripCalculator, Color(0xFF007AFF)),
+                Triple(if (isTh) "🗂️ เอกสารรถ" else "🗂️ Glovebox", onOpenGlovebox, Color(0xFF5856D6)),
+                Triple(if (isTh) "🗺️ แผนที่ปั๊ม" else "🗺️ Fuel Map", onOpenFuelHistoryMap, Color(0xFF34C759)),
+                Triple(if (isTh) "⚖️ เทียบรถ" else "⚖️ Compare", onOpenVehicleCompare, Color(0xFFFF9500))
+            )
+            androidx.compose.foundation.lazy.LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenThaiFuelPrices),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                items(tools.size) { idx ->
+                    val (label, action, tint) = tools[idx]
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = action),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface
                     ) {
                         Text(
-                            text = if (isTh) "⛽ ราคาน้ำมันวันนี้" else "⛽ Fuel Prices",
+                            text = label,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
-                        )
-                    }
-                }
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenTripCalculator),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = if (isTh) "🧮 คำนวณค่าทริป" else "🧮 Trip Split",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
+                            color = tint,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )
                     }
                 }

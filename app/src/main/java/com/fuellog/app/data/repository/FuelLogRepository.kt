@@ -1,11 +1,13 @@
 package com.fuellog.app.data.repository
 
 import androidx.room.withTransaction
+import com.fuellog.app.data.local.CarDocumentDao
 import com.fuellog.app.data.local.ExpenseEntryDao
 import com.fuellog.app.data.local.FuelEntryDao
 import com.fuellog.app.data.local.FuelLogDatabase
 import com.fuellog.app.data.local.ReminderDao
 import com.fuellog.app.data.local.VehicleDao
+import com.fuellog.app.data.model.CarDocument
 import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.FuelEntry
@@ -22,7 +24,8 @@ class FuelLogRepository(
     private val vehicleDao: VehicleDao,
     private val fuelEntryDao: FuelEntryDao,
     private val expenseEntryDao: ExpenseEntryDao,
-    private val reminderDao: ReminderDao
+    private val reminderDao: ReminderDao,
+    private val carDocumentDao: CarDocumentDao
 ) {
     fun observeVehicles(): Flow<List<Vehicle>> = vehicleDao.observeAll()
 
@@ -34,6 +37,9 @@ class FuelLogRepository(
 
     fun observeReminders(vehicleId: Long): Flow<List<ReminderEntry>> =
         reminderDao.observeByVehicle(vehicleId)
+
+    fun observeCarDocuments(vehicleId: Long): Flow<List<CarDocument>> =
+        carDocumentDao.observeByVehicle(vehicleId)
 
     suspend fun saveVehicle(vehicle: Vehicle): Long {
         return if (vehicle.id == 0L) {
@@ -78,6 +84,17 @@ class FuelLogRepository(
     }
 
     suspend fun deleteReminder(reminder: ReminderEntry) = reminderDao.delete(reminder)
+
+    suspend fun saveCarDocument(doc: CarDocument): Long {
+        return if (doc.id == 0L) {
+            carDocumentDao.insert(doc)
+        } else {
+            carDocumentDao.update(doc)
+            doc.id
+        }
+    }
+
+    suspend fun deleteCarDocument(doc: CarDocument) = carDocumentDao.delete(doc)
 
     suspend fun importVehicleData(data: ImportedVehicleData): Long = database.withTransaction {
         val vehicleId = vehicleDao.insert(data.vehicle.copy(id = 0L))

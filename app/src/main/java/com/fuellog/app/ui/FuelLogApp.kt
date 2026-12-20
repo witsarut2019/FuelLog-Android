@@ -78,7 +78,9 @@ import com.fuellog.app.ui.screens.RemindersScreen
 import com.fuellog.app.ui.screens.VehicleDialog
 import com.fuellog.app.ui.screens.VehiclesSettingsScreen
 import com.fuellog.app.ui.theme.FuelLogTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class MainTab(val icon: ImageVector) {
     DASHBOARD(Icons.Filled.Dashboard),
@@ -90,7 +92,10 @@ private enum class MainTab(val icon: ImageVector) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FuelLogApp(viewModel: FuelLogViewModel) {
+fun FuelLogApp(
+    viewModel: FuelLogViewModel,
+    openAddFuelOnLaunch: Boolean = false
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = remember(state.language) { stringsFor(state.language) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -101,7 +106,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
     var showVehicleSwitcher by remember { mutableStateOf(false) }
     var showFabAddMenu by remember { mutableStateOf(false) }
 
-    var showFuelDialog by remember { mutableStateOf(false) }
+    var showFuelDialog by remember { mutableStateOf(openAddFuelOnLaunch) }
     var editingFuelEntry by remember { mutableStateOf<FuelEntry?>(null) }
 
     var showExpenseDialog by remember { mutableStateOf(false) }
@@ -116,6 +121,9 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
 
     var showThaiFuelPricesDialog by remember { mutableStateOf(false) }
     var showTripCalculatorDialog by remember { mutableStateOf(false) }
+    var showGloveboxDialog by remember { mutableStateOf(false) }
+    var showFuelHistoryMapDialog by remember { mutableStateOf(false) }
+    var vehicleComparisonRows by remember { mutableStateOf<List<com.fuellog.app.ui.components.VehicleComparisonRow>?>(null) }
 
     val handleAddEntryOption: (AddEntryOption) -> Unit = { option ->
         when (option) {
@@ -556,6 +564,13 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             onSaveMonthlyBudget = viewModel::setMonthlyBudget,
                             onOpenThaiFuelPrices = { showThaiFuelPricesDialog = true },
                             onOpenTripCalculator = { showTripCalculatorDialog = true },
+                            onOpenGlovebox = { showGloveboxDialog = true },
+                            onOpenFuelHistoryMap = { showFuelHistoryMapDialog = true },
+                            onOpenVehicleCompare = {
+                                viewModel.loadVehicleComparisons { rows ->
+                                    vehicleComparisonRows = rows
+                                }
+                            },
                             onOpenFuelTab = { currentTab = MainTab.FUEL },
                             onOpenExpensesTab = { currentTab = MainTab.EXPENSES },
                             onOpenRemindersTab = { currentTab = MainTab.REMINDERS }
@@ -576,7 +591,10 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                                 editingFuelEntry = entry
                                 showFuelDialog = true
                             },
-                            onDeleteEntry = viewModel::deleteFuelEntry,
+                            onDeleteEntry = { entry ->
+                                viewModel.deleteFuelEntry(entry)
+                                com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
+                            },
                             onAddVehicle = {
                                 editingVehicle = null
                                 showVehicleDialog = true
@@ -600,7 +618,10 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                                 editingExpenseEntry = entry
                                 showExpenseDialog = true
                             },
-                            onDeleteExpense = viewModel::deleteExpenseEntry,
+                            onDeleteExpense = { entry ->
+                                viewModel.deleteExpenseEntry(entry)
+                                com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
+                            },
                             onAddVehicle = {
                                 editingVehicle = null
                                 showVehicleDialog = true
@@ -630,7 +651,12 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             currentLanguage = state.language,
                             currentThemeMode = state.themeMode,
                             appLockEnabled = state.appLockEnabled,
-                            onSelectVehicle = viewModel::selectVehicle,
+                            priceAlertEnabled = state.priceAlertEnabled,
+                            lastBackupMillis = state.lastBackupMillis,
+                            onSelectVehicle = { id ->
+                                viewModel.selectVehicle(id)
+                                com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
+                            },
                             onAddVehicle = {
                                 editingVehicle = null
                                 showVehicleDialog = true
@@ -645,6 +671,24 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                             onToggleAppLock = { enabled ->
                                 if (enabled) isAppUnlocked = true
                                 viewModel.setAppLockEnabled(enabled)
+                            },
+                            onTogglePriceAlert = { enabled ->
+                                viewModel.setPriceAlertEnabled(enabled)
+                                if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                            onTestPriceAlert = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                scope.launch {
+                                    val msg = com.fuellog.app.notifications.FuelPriceAlertWorker.checkAndNotify(
+                                        context = context,
+                                        forceNotifyIfUnchanged = true
+                                    )
+                                    snackbarHostState.showSnackbar(msg)
+                                }
                             },
                             onExportCsv = {
                                 val vehicleName = state.activeVehicle?.name
@@ -662,7 +706,51 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                                 exportPdfLauncher.launch("fuellog_report_${vehicleName}.pdf")
                             },
                             onExportBackupJson = {
-                                exportBackupLauncher.launch("fuellog_backup.json")
+                                val dateTag = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+                                    .format(java.util.Date())
+                                viewModel.recordBackupTimestamp()
+                                exportBackupLauncher.launch("FuelLog-Backup-$dateTag.json")
+                            },
+                            onShareCloudBackup = {
+                                scope.launch {
+                                    val isTh = state.language == AppLanguage.TH
+                                    val json = viewModel.buildFullBackupJson()
+                                    if (json.isNullOrBlank()) {
+                                        snackbarHostState.showSnackbar(
+                                            if (isTh) "ยังไม่มีข้อมูลสำหรับสำรอง" else "No data to back up"
+                                        )
+                                        return@launch
+                                    }
+                                    val shared = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val dir = java.io.File(context.cacheDir, "backups").apply { mkdirs() }
+                                            val dateTag = java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US)
+                                                .format(java.util.Date())
+                                            val outFile = java.io.File(dir, "FuelLog-Backup-$dateTag.json")
+                                            outFile.writeText(json)
+                                            androidx.core.content.FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                outFile
+                                            )
+                                        }.getOrNull()
+                                    }
+                                    if (shared != null) {
+                                        viewModel.recordBackupTimestamp()
+                                        val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                            type = "application/json"
+                                            putExtra(android.content.Intent.EXTRA_STREAM, shared)
+                                            putExtra(android.content.Intent.EXTRA_SUBJECT, "FuelLog Backup")
+                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        context.startActivity(
+                                            android.content.Intent.createChooser(
+                                                shareIntent,
+                                                if (isTh) "สำรองไฟล์ไปยัง Google Drive / OneDrive / Dropbox" else "Back up to Cloud Drive"
+                                            )
+                                        )
+                                    }
+                                }
                             },
                             onImportBackupJson = {
                                 importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
@@ -678,7 +766,10 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                 VehicleSwitcherSheet(
                     vehicles = state.vehicles,
                     activeVehicleId = state.activeVehicle?.id,
-                    onSelect = viewModel::selectVehicle,
+                    onSelect = { id ->
+                        viewModel.selectVehicle(id)
+                        com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
+                    },
                     onAddNew = {
                         editingVehicle = null
                         showVehicleDialog = true
@@ -698,6 +789,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                     existingFuelEntries = allFuelEntries,
                     onSave = { entry ->
                         viewModel.saveFuelEntry(entry)
+                        com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
                         showFuelDialog = false
                         editingFuelEntry = null
                     },
@@ -774,6 +866,31 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                     defaultPricePerUnit = state.summary.avgPricePerLiter,
                     isEvVehicle = state.activeVehicle?.fuelType?.isElectric == true,
                     onDismiss = { showTripCalculatorDialog = false }
+                )
+            }
+
+            if (showGloveboxDialog && state.activeVehicle != null) {
+                com.fuellog.app.ui.components.GloveboxDialog(
+                    vehicleId = state.activeVehicle!!.id,
+                    vehicleName = state.activeVehicle!!.name,
+                    documents = state.carDocuments,
+                    onSaveDocument = viewModel::saveCarDocument,
+                    onDeleteDocument = viewModel::deleteCarDocument,
+                    onDismiss = { showGloveboxDialog = false }
+                )
+            }
+
+            if (showFuelHistoryMapDialog) {
+                com.fuellog.app.ui.components.FuelHistoryMapDialog(
+                    fuelEntries = state.allComputedFuelLogs.map { it.entry },
+                    onDismiss = { showFuelHistoryMapDialog = false }
+                )
+            }
+
+            vehicleComparisonRows?.let { rows ->
+                com.fuellog.app.ui.components.VehicleComparisonDialog(
+                    rows = rows,
+                    onDismiss = { vehicleComparisonRows = null }
                 )
             }
         }

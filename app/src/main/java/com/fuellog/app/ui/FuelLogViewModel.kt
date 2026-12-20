@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.fuellog.app.data.local.AppLanguage
 import com.fuellog.app.data.local.AppThemeMode
 import com.fuellog.app.data.local.UserPreferences
+import com.fuellog.app.data.model.CarDocument
 import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.FuelEntry
@@ -36,6 +37,8 @@ data class FuelLogUiState(
     val language: AppLanguage = AppLanguage.TH,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val appLockEnabled: Boolean = false,
+    val priceAlertEnabled: Boolean = true,
+    val lastBackupMillis: Long? = null,
     val monthlyBudgetThb: Double? = null,
     val currentMonthSpend: Double = 0.0,
     val vehicles: List<Vehicle> = emptyList(),
@@ -49,6 +52,7 @@ data class FuelLogUiState(
     val filteredExpenses: List<ExpenseEntry> = emptyList(),
     val selectedExpenseCategory: ExpenseCategory? = null,
     val reminders: List<EvaluatedReminder> = emptyList(),
+    val carDocuments: List<CarDocument> = emptyList(),
     val urgentReminderCount: Int = 0,
     val summary: VehicleSummary = VehicleSummary(),
     val lifetimeLatestOdometerKm: Double = 0.0,
@@ -80,24 +84,34 @@ class FuelLogViewModel(
         if (active == null) flowOf(emptyList()) else repository.observeExpenseEntries(active.id)
     }
 
-    private val activeRemindersFlow = activeVehicleFlow.flatMapLatest { (_, active) ->
-        if (active == null) flowOf(emptyList()) else repository.observeReminders(active.id)
+    private val activeRemindersAndDocsFlow = activeVehicleFlow.flatMapLatest { (_, active) ->
+        if (active == null) {
+            flowOf(emptyList<ReminderEntry>() to emptyList<CarDocument>())
+        } else {
+            combine(
+                repository.observeReminders(active.id),
+                repository.observeCarDocuments(active.id)
+            ) { rems, docs -> rems to docs }
+        }
     }
 
     private data class PrefsBundle(
         val language: AppLanguage,
         val themeMode: AppThemeMode,
         val appLockEnabled: Boolean,
-        val monthlyBudgetThb: Double?
+        val monthlyBudgetThb: Double?,
+        val priceAlertEnabled: Boolean,
+        val lastBackupMillis: Long?
     )
 
     private val prefsFlow = combine(
         preferences.language,
         preferences.themeMode,
         preferences.appLockEnabled,
-        preferences.monthlyBudgetThb
-    ) { language, themeMode, appLock, budget ->
-        PrefsBundle(language, themeMode, appLock, budget)
+        preferences.monthlyBudgetThb,
+        combine(preferences.priceAlertEnabled, preferences.lastBackupMillis) { a, b -> a to b }
+    ) { language, themeMode, appLock, budget, extra ->
+        PrefsBundle(language, themeMode, appLock, budget, extra.first, extra.second)
     }
 
     private val baseDataFlow = combine(
@@ -105,18 +119,21 @@ class FuelLogViewModel(
         activeVehicleFlow,
         activeFuelEntriesFlow,
         activeExpenseEntriesFlow,
-        activeRemindersFlow
-    ) { prefs, vehiclePair, fuelEntries, expenseEntries, reminders ->
+        activeRemindersAndDocsFlow
+    ) { prefs, vehiclePair, fuelEntries, expenseEntries, remAndDocs ->
         BaseSnapshot(
             language = prefs.language,
             themeMode = prefs.themeMode,
             appLockEnabled = prefs.appLockEnabled,
+            priceAlertEnabled = prefs.priceAlertEnabled,
+            lastBackupMillis = prefs.lastBackupMillis,
             monthlyBudgetThb = prefs.monthlyBudgetThb,
             vehicles = vehiclePair.first,
             activeVehicle = vehiclePair.second,
             fuelEntries = fuelEntries,
             expenseEntries = expenseEntries,
-            reminders = reminders
+            reminders = remAndDocs.first,
+            carDocuments = remAndDocs.second
         )
     }
 
@@ -206,6 +223,8 @@ class FuelLogViewModel(
             language = snapshot.language,
             themeMode = snapshot.themeMode,
             appLockEnabled = snapshot.appLockEnabled,
+            priceAlertEnabled = snapshot.priceAlertEnabled,
+            lastBackupMillis = snapshot.lastBackupMillis,
             monthlyBudgetThb = snapshot.monthlyBudgetThb,
             currentMonthSpend = currentMonthSpend,
             vehicles = snapshot.vehicles,
@@ -219,6 +238,7 @@ class FuelLogViewModel(
             filteredExpenses = filteredExpenses,
             selectedExpenseCategory = categoryFilter,
             reminders = evaluatedReminders,
+            carDocuments = snapshot.carDocuments,
             urgentReminderCount = urgentCount,
             summary = periodSummary,
             lifetimeLatestOdometerKm = lifetimeSummary.latestOdometerKm,
@@ -303,12 +323,15 @@ class FuelLogViewModel(
         val language: AppLanguage,
         val themeMode: AppThemeMode,
         val appLockEnabled: Boolean,
+        val priceAlertEnabled: Boolean,
+        val lastBackupMillis: Long?,
         val monthlyBudgetThb: Double?,
         val vehicles: List<Vehicle>,
         val activeVehicle: Vehicle?,
         val fuelEntries: List<FuelEntry>,
         val expenseEntries: List<ExpenseEntry>,
-        val reminders: List<ReminderEntry>
+        val reminders: List<ReminderEntry>,
+        val carDocuments: List<CarDocument>
     )
 
     fun setPeriodMode(mode: PeriodMode) {
@@ -481,6 +504,42 @@ class FuelLogViewModel(
                 preferences.setSelectedVehicleId(firstId)
             }
             onResult(firstId != null)
+        }
+    }
+
+    fun saveCarDocument(doc: CarDocument) {
+        viewModelScope.launch { repository.saveCarDocument(doc) }
+    }
+
+    fun deleteCarDocument(doc: CarDocument) {
+        viewModelScope.launch { repository.deleteCarDocument(doc) }
+    }
+
+    fun setPriceAlertEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setPriceAlertEnabled(enabled) }
+    }
+
+    fun recordBackupTimestamp() {
+        viewModelScope.launch { preferences.setLastBackupMillis(System.currentTimeMillis()) }
+    }
+
+    fun loadVehicleComparisons(onReady: (List<com.fuellog.app.ui.components.VehicleComparisonRow>) -> Unit) {
+        viewModelScope.launch {
+            val bundles = repository.exportAllBundles()
+            val locale = if (uiState.value.language == AppLanguage.TH) Locale("th", "TH") else Locale.ENGLISH
+            val rows = bundles.map { b ->
+                val sum = FuelCalculator.computeSummary(
+                    vehicle = b.vehicle,
+                    fuelEntries = b.fuelEntries,
+                    expenseEntries = b.expenseEntries,
+                    locale = locale
+                )
+                com.fuellog.app.ui.components.VehicleComparisonRow(
+                    vehicle = b.vehicle,
+                    summary = sum
+                )
+            }
+            onReady(rows)
         }
     }
 
