@@ -45,6 +45,7 @@ import com.fuellog.app.data.model.FuelEntry
 import com.fuellog.app.ui.i18n.LocalStrings
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.util.Locale
@@ -77,7 +78,7 @@ fun FuelHistoryMapDialog(
     }
 
     var selectedEntry by remember { mutableStateOf<FuelEntry?>(pinnedEntries.firstOrNull()) }
-    var isSatellite by remember { mutableStateOf(false) }
+    var layerStyle by remember { mutableStateOf(OsmMapHelper.MapLayerStyle.STREET) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
 
     DisposableEffect(Unit) {
@@ -190,9 +191,9 @@ fun FuelHistoryMapDialog(
                                         ViewGroup.LayoutParams.MATCH_PARENT,
                                         ViewGroup.LayoutParams.MATCH_PARENT
                                     )
-                                    setTileSource(OsmMapHelper.CARTO_VOYAGER)
+                                    setTileSource(OsmMapHelper.tileSourceFor(layerStyle))
                                     setMultiTouchControls(true)
-                                    setBuiltInZoomControls(false)
+                                    zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
                                     setOnTouchListener { v, event ->
                                         if (event.action == MotionEvent.ACTION_DOWN ||
                                             event.action == MotionEvent.ACTION_MOVE
@@ -241,7 +242,7 @@ fun FuelHistoryMapDialog(
                                 }
                             },
                             update = { mapView ->
-                                val desired = if (isSatellite) OsmMapHelper.ESRI_SATELLITE else OsmMapHelper.CARTO_VOYAGER
+                                val desired = OsmMapHelper.tileSourceFor(layerStyle)
                                 if (mapView.tileProvider.tileSource.name() != desired.name()) {
                                     mapView.setTileSource(desired)
                                 }
@@ -249,7 +250,7 @@ fun FuelHistoryMapDialog(
                             modifier = Modifier.fillMaxSize()
                         )
 
-                        // Street / Satellite Layer Toggle
+                        // Map Layer Cycle Toggle (ESRI Street -> OSM -> Satellite)
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -258,7 +259,7 @@ fun FuelHistoryMapDialog(
                                 .align(Alignment.TopEnd)
                                 .padding(10.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { isSatellite = !isSatellite }
+                                .clickable { layerStyle = layerStyle.next() }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -272,10 +273,10 @@ fun FuelHistoryMapDialog(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = if (isSatellite) {
-                                        if (isTh) "แผนที่" else "Map"
-                                    } else {
-                                        if (isTh) "ดาวเทียม" else "Satellite"
+                                    text = when (layerStyle) {
+                                        OsmMapHelper.MapLayerStyle.STREET -> if (isTh) "แผนที่" else "Street"
+                                        OsmMapHelper.MapLayerStyle.OSM -> "OSM"
+                                        OsmMapHelper.MapLayerStyle.SATELLITE -> if (isTh) "ดาวเทียม" else "Satellite"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold

@@ -14,7 +14,6 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +27,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,6 +39,8 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +55,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,7 +63,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,10 +73,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.ContextCompat
 import com.fuellog.app.data.local.AppLanguage
 import com.fuellog.app.ui.i18n.LocalStrings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -83,6 +87,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -154,9 +159,11 @@ fun LocationPickerDialog(
     var placeName by remember { mutableStateOf(initialName) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
+    var showResultsDropdown by remember { mutableStateOf(false) }
+    var searchBarWidthPx by remember { mutableIntStateOf(0) }
     var nearbyPins by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
-    var isSatellite by remember { mutableStateOf(false) }
+    var layerStyle by remember { mutableStateOf(OsmMapHelper.MapLayerStyle.STREET) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
@@ -174,16 +181,21 @@ fun LocationPickerDialog(
         }
     }
 
-    fun triggerSearch() {
-        val q = searchQuery.trim()
-        if (q.isBlank()) return
+    fun triggerSearch(queryOverride: String = searchQuery) {
+        val q = queryOverride.trim()
+        if (q.isBlank()) {
+            searchResults = emptyList()
+            showResultsDropdown = false
+            return
+        }
         scope.launch {
             isSearching = true
             statusMessage = null
             val results = withContext(Dispatchers.IO) {
-                searchNominatimPlaces(q)
+                searchNominatimPlaces(q, selectedLat, selectedLng)
             }
             searchResults = results
+            showResultsDropdown = results.isNotEmpty()
             if (results.isEmpty()) {
                 statusMessage = if (isTh) "ไม่พบสถานที่ที่ค้นหา" else "No matching places found"
             }
@@ -191,7 +203,32 @@ fun LocationPickerDialog(
         }
     }
 
-    fun triggerNearbyGasStations(lat: Double = selectedLat, lng: Double = selectedLng) {
+    // Live debounced autocomplete suggestions in popup dropdown while typing
+    LaunchedEffect(searchQuery) {
+        val q = searchQuery.trim()
+        if (q.length < 2) {
+            if (q.isEmpty()) {
+                showResultsDropdown = false
+            }
+            return@LaunchedEffect
+        }
+        delay(450L)
+        isSearching = true
+        val results = withContext(Dispatchers.IO) {
+            searchNominatimPlaces(q, selectedLat, selectedLng)
+        }
+        if (searchQuery.trim() == q) {
+            searchResults = results
+            showResultsDropdown = results.isNotEmpty()
+        }
+        isSearching = false
+    }
+
+    fun triggerNearbyGasStations(
+        lat: Double = selectedLat,
+        lng: Double = selectedLng,
+        openDropdown: Boolean = true
+    ) {
         scope.launch {
             isSearching = true
             statusMessage = if (isTh) "กำลังค้นหาปั๊มน้ำมันใกล้เคียง..." else "Finding nearby gas stations..."
@@ -200,6 +237,7 @@ fun LocationPickerDialog(
             }
             searchResults = stations
             nearbyPins = stations
+            showResultsDropdown = openDropdown && stations.isNotEmpty()
             statusMessage = if (stations.isEmpty()) {
                 if (isTh) "ไม่พบปั๊มน้ำมันในระยะ 3 กม. ลองแตะปักหมุดบนแผนที่" else "No gas stations within 3 km. Tap the map to drop a pin."
             } else {
@@ -234,7 +272,7 @@ fun LocationPickerDialog(
                 }
                 statusMessage = if (isTh) "อัปเดตตำแหน่งปัจจุบันแล้ว" else "Updated to current GPS location"
                 if (isFuelStationMode) {
-                    triggerNearbyGasStations(loc.latitude, loc.longitude)
+                    triggerNearbyGasStations(loc.latitude, loc.longitude, openDropdown = false)
                     return@launch
                 }
             } else {
@@ -291,6 +329,8 @@ fun LocationPickerDialog(
         }
     }
 
+    val density = LocalDensity.current
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -343,37 +383,138 @@ fun LocationPickerDialog(
                     }
                 }
 
-                // Search Bar
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = if (isFuelStationMode) {
-                                if (isTh) "ค้นหาปั๊ม เช่น PTT รัชดา, บางจาก..." else "Search station e.g. PTT, Shell..."
-                            } else {
-                                if (isTh) "ค้นหาสถานที่ เช่น ศูนย์บริการ, ห้าง..." else "Search place or shop..."
-                            },
-                            maxLines = 1
-                        )
-                    },
-                    singleLine = true,
-                    trailingIcon = {
-                        if (isSearching) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
+                // Search Bar with Floating Popup DropdownMenu
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = {
+                            Text(
+                                text = if (isFuelStationMode) {
+                                    if (isTh) "ค้นหาปั๊ม เช่น PTT รัชดา, บางจาก..." else "Search station e.g. PTT, Shell..."
+                                } else {
+                                    if (isTh) "ค้นหาสถานที่ เช่น ศูนย์บริการ, ห้าง..." else "Search place or shop..."
+                                },
+                                maxLines = 1
                             )
-                        } else {
-                            IconButton(onClick = { triggerSearch() }) {
-                                Icon(Icons.Filled.Search, contentDescription = null)
+                        },
+                        singleLine = true,
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (searchQuery.isNotEmpty() || showResultsDropdown) {
+                                    IconButton(
+                                        onClick = {
+                                            searchQuery = ""
+                                            searchResults = emptyList()
+                                            showResultsDropdown = false
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                if (isSearching) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier
+                                            .padding(end = 10.dp)
+                                            .size(20.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    IconButton(onClick = { triggerSearch() }) {
+                                        Icon(Icons.Filled.Search, contentDescription = null)
+                                    }
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { triggerSearch() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                searchBarWidthPx = coords.size.width
+                            }
+                    )
+
+                    DropdownMenu(
+                        expanded = showResultsDropdown && searchResults.isNotEmpty(),
+                        onDismissRequest = { showResultsDropdown = false },
+                        properties = PopupProperties(focusable = false),
+                        modifier = Modifier
+                            .then(
+                                if (searchBarWidthPx > 0) {
+                                    Modifier.width(with(density) { searchBarWidthPx.toDp() })
+                                } else {
+                                    Modifier.fillMaxWidth(0.86f)
+                                }
+                            )
+                            .heightIn(max = 260.dp)
+                    ) {
+                        searchResults.forEachIndexed { idx, item ->
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isFuelStationMode) Icons.Filled.LocalGasStation else Icons.Filled.LocationOn,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = item.name,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (item.subtitle.isNotBlank()) {
+                                                Text(
+                                                    text = item.subtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        item.distanceMeters?.let { dist ->
+                                            Spacer(Modifier.width(6.dp))
+                                            val distLabel = if (dist >= 1000) {
+                                                String.format(Locale.US, "%.1f กม.", dist / 1000.0)
+                                            } else {
+                                                "${dist.toInt()} ม."
+                                            }
+                                            Text(
+                                                text = distLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    placeName = item.name
+                                    moveMapTo(item.lat, item.lng, 17.0)
+                                    showResultsDropdown = false
+                                    statusMessage = null
+                                }
+                            )
+                            if (idx < searchResults.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                             }
                         }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { triggerSearch() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    }
+                }
 
                 // Quick GPS & Nearby Gas Station Actions
                 Row(
@@ -399,7 +540,7 @@ fun LocationPickerDialog(
                     }
 
                     OutlinedButton(
-                        onClick = { triggerNearbyGasStations() },
+                        onClick = { triggerNearbyGasStations(openDropdown = true) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -417,81 +558,11 @@ fun LocationPickerDialog(
                     }
                 }
 
-                // Search / Nearby Results List (collapsible)
-                if (searchResults.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 150.dp)
-                    ) {
-                        LazyColumn {
-                            items(searchResults) { item ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            placeName = item.name
-                                            moveMapTo(item.lat, item.lng, 17.0)
-                                            searchResults = emptyList()
-                                            statusMessage = null
-                                        }
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.LocationOn,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = item.name,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (item.subtitle.isNotBlank()) {
-                                            Text(
-                                                text = item.subtitle,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    item.distanceMeters?.let { dist ->
-                                        Spacer(Modifier.width(6.dp))
-                                        val distLabel = if (dist >= 1000) {
-                                            String.format(Locale.US, "%.1f กม.", dist / 1000.0)
-                                        } else {
-                                            "${dist.toInt()} ม."
-                                        }
-                                        Text(
-                                            text = distLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            }
-                        }
-                    }
-                }
-
                 // Native osmdroid OpenStreetMap MapView
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(270.dp)
+                        .height(290.dp)
                         .clip(RoundedCornerShape(16.dp))
                 ) {
                     AndroidView(
@@ -503,9 +574,9 @@ fun LocationPickerDialog(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT
                                 )
-                                setTileSource(OsmMapHelper.CARTO_VOYAGER)
+                                setTileSource(OsmMapHelper.tileSourceFor(layerStyle))
                                 setMultiTouchControls(true)
-                                setBuiltInZoomControls(false)
+                                zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
                                 setOnTouchListener { v, event ->
                                     if (event.action == MotionEvent.ACTION_DOWN ||
                                         event.action == MotionEvent.ACTION_MOVE
@@ -530,6 +601,7 @@ fun LocationPickerDialog(
                                 val tapOverlay = MapEventsOverlay(object : MapEventsReceiver {
                                     override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
                                         if (p != null) {
+                                            showResultsDropdown = false
                                             selectedLat = p.latitude
                                             selectedLng = p.longitude
                                             pinMarker.position = p
@@ -557,7 +629,7 @@ fun LocationPickerDialog(
                             }
                         },
                         update = { mapView ->
-                            val desired = if (isSatellite) OsmMapHelper.ESRI_SATELLITE else OsmMapHelper.CARTO_VOYAGER
+                            val desired = OsmMapHelper.tileSourceFor(layerStyle)
                             if (mapView.tileProvider.tileSource.name() != desired.name()) {
                                 mapView.setTileSource(desired)
                             }
@@ -582,7 +654,7 @@ fun LocationPickerDialog(
                         }
                     )
 
-                    // Street / Satellite Layer Toggle
+                    // Map Layer Cycle Toggle (ESRI Street -> OSM -> Satellite)
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -591,7 +663,7 @@ fun LocationPickerDialog(
                             .align(Alignment.TopEnd)
                             .padding(10.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable { isSatellite = !isSatellite }
+                            .clickable { layerStyle = layerStyle.next() }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -605,10 +677,10 @@ fun LocationPickerDialog(
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
-                                text = if (isSatellite) {
-                                    if (isTh) "แผนที่" else "Map"
-                                } else {
-                                    if (isTh) "ดาวเทียม" else "Satellite"
+                                text = when (layerStyle) {
+                                    OsmMapHelper.MapLayerStyle.STREET -> if (isTh) "แผนที่" else "Street"
+                                    OsmMapHelper.MapLayerStyle.OSM -> "OSM"
+                                    OsmMapHelper.MapLayerStyle.SATELLITE -> if (isTh) "ดาวเทียม" else "Satellite"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
@@ -757,9 +829,19 @@ private fun httpGetJson(urlString: String): String? {
     }.getOrNull()
 }
 
-private fun searchNominatimPlaces(query: String): List<PlaceSearchResult> {
+private fun searchNominatimPlaces(
+    query: String,
+    nearLat: Double,
+    nearLng: Double
+): List<PlaceSearchResult> {
     val encoded = URLEncoder.encode(query, "UTF-8")
-    val url = "https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=th&accept-language=th,en&q=$encoded"
+    // Bias results within ~25 km of the current pin/GPS without strictly excluding nationwide matches
+    val delta = 0.22
+    val left = String.format(Locale.US, "%.4f", nearLng - delta)
+    val top = String.format(Locale.US, "%.4f", nearLat + delta)
+    val right = String.format(Locale.US, "%.4f", nearLng + delta)
+    val bottom = String.format(Locale.US, "%.4f", nearLat - delta)
+    val url = "https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=th&accept-language=th,en&viewbox=$left,$top,$right,$bottom&q=$encoded"
     val body = httpGetJson(url) ?: return emptyList()
     return runCatching {
         val arr = JSONArray(body)
@@ -773,10 +855,18 @@ private fun searchNominatimPlaces(query: String): List<PlaceSearchResult> {
                 val primary = obj.optString("name").ifBlank { parts.firstOrNull().orEmpty() }
                 val subtitle = parts.drop(1).take(3).joinToString(", ")
                 if (primary.isNotBlank()) {
-                    add(PlaceSearchResult(name = primary, subtitle = subtitle, lat = lat, lng = lng))
+                    add(
+                        PlaceSearchResult(
+                            name = primary,
+                            subtitle = subtitle,
+                            lat = lat,
+                            lng = lng,
+                            distanceMeters = haversineMeters(nearLat, nearLng, lat, lng)
+                        )
+                    )
                 }
             }
-        }
+        }.sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
     }.getOrDefault(emptyList())
 }
 

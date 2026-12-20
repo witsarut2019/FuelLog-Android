@@ -9,30 +9,43 @@ import android.graphics.drawable.Drawable
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.MapTileIndex
 import java.io.File
 
 /**
- * Configures native osmdroid (OpenStreetMap / CartoDB Voyager / ESRI Satellite)
- * with private app-cache tile storage (no storage permissions required) and custom marker icons.
+ * Configures native osmdroid (ESRI World Street Map / OpenStreetMap Standard / ESRI Satellite)
+ * with private app-cache tile storage (no storage permissions or API keys required) and custom marker icons.
  */
 object OsmMapHelper {
+
+    enum class MapLayerStyle {
+        STREET,
+        OSM,
+        SATELLITE;
+
+        fun next(): MapLayerStyle = when (this) {
+            STREET -> OSM
+            OSM -> SATELLITE
+            SATELLITE -> STREET
+        }
+    }
 
     @Volatile
     private var initialized = false
 
-    val CARTO_VOYAGER: OnlineTileSourceBase = XYTileSource(
-        "CartoVoyager",
-        1, 19, 256, ".png",
-        arrayOf(
-            "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://c.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://d.basemaps.cartocdn.com/rastertiles/voyager/"
-        ),
-        "© OpenStreetMap & CARTO"
-    )
+    val ESRI_STREET: OnlineTileSourceBase = object : OnlineTileSourceBase(
+        "EsriWorldStreetMap",
+        1, 19, 256, ".jpg",
+        arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/"),
+        "© Esri"
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String {
+            return baseUrl +
+                MapTileIndex.getZoom(pMapTileIndex) + "/" +
+                MapTileIndex.getY(pMapTileIndex) + "/" +
+                MapTileIndex.getX(pMapTileIndex)
+        }
+    }
 
     val ESRI_SATELLITE: OnlineTileSourceBase = object : OnlineTileSourceBase(
         "EsriWorldImagery",
@@ -50,6 +63,12 @@ object OsmMapHelper {
 
     val OSM_STANDARD: OnlineTileSourceBase = TileSourceFactory.MAPNIK
 
+    fun tileSourceFor(style: MapLayerStyle): OnlineTileSourceBase = when (style) {
+        MapLayerStyle.STREET -> ESRI_STREET
+        MapLayerStyle.OSM -> OSM_STANDARD
+        MapLayerStyle.SATELLITE -> ESRI_SATELLITE
+    }
+
     fun ensureInitialized(context: Context) {
         if (initialized) return
         synchronized(this) {
@@ -59,6 +78,8 @@ object OsmMapHelper {
             config.userAgentValue = "${appCtx.packageName}/1.0 (Android)"
             val baseDir = File(appCtx.cacheDir, "osmdroid").apply { mkdirs() }
             val tileDir = File(baseDir, "tiles").apply { mkdirs() }
+            // Clean up any legacy CartoDB cached tiles that showed API KEY REQUIRED
+            runCatching { File(tileDir, "CartoVoyager").deleteRecursively() }
             config.osmdroidBasePath = baseDir
             config.osmdroidTileCache = tileDir
             initialized = true
