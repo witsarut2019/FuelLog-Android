@@ -55,7 +55,13 @@ fun FuelHistoryMapDialog(
     val isTh = strings.language == AppLanguage.TH
 
     val pinnedEntries = remember(fuelEntries) {
-        fuelEntries.filter { it.latitude != null && it.longitude != null }
+        fuelEntries.filter { e ->
+            val lat = e.latitude
+            val lng = e.longitude
+            lat != null && lng != null &&
+                lat in -90.0..90.0 && lng in -180.0..180.0 &&
+                (kotlin.math.abs(lat) > 0.0001 || kotlin.math.abs(lng) > 0.0001)
+        }
     }
     val cheapest = remember(pinnedEntries) {
         pinnedEntries.minByOrNull { it.pricePerLiter }
@@ -86,9 +92,10 @@ fun FuelHistoryMapDialog(
         <!DOCTYPE html>
         <html>
         <head>
+          <meta charset="utf-8"/>
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-          <link rel="stylesheet" href="leaflet.css"/>
-          <script src="leaflet.js"></script>
+          <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/leaflet.css"/>
+          <script src="https://appassets.androidplatform.net/assets/leaflet.js"></script>
           <style>
             html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#E5E7EB; font-family:-apple-system,sans-serif; }
           </style>
@@ -251,34 +258,14 @@ fun FuelHistoryMapDialog(
                         AndroidView(
                             factory = { ctx ->
                                 WebView(ctx).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.allowFileAccess = true
-                                    settings.loadWithOverviewMode = true
-                                    settings.useWideViewPort = true
-                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                    settings.userAgentString = "FuelLogAndroid/1.0"
-                                    setBackgroundColor(android.graphics.Color.parseColor("#E5E7EB"))
-                                    setOnTouchListener { v, event ->
-                                        if (event.action == android.view.MotionEvent.ACTION_DOWN ||
-                                            event.action == android.view.MotionEvent.ACTION_MOVE
-                                        ) {
-                                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                                    MapWebViewHelper.configureSecureMapWebView(
+                                        webView = this,
+                                        context = ctx,
+                                        onPageReady = { view ->
+                                            view.evaluateJavascript("if (typeof map !== 'undefined') map.invalidateSize(true);", null)
                                         }
-                                        false
-                                    }
-                                    webViewClient = object : WebViewClient() {
-                                        override fun shouldOverrideUrlLoading(
-                                            view: WebView?,
-                                            request: android.webkit.WebResourceRequest?
-                                        ): Boolean = true
-
-                                        override fun onPageFinished(view: WebView?, url: String?) {
-                                            view?.evaluateJavascript("if (typeof map !== 'undefined') map.invalidateSize(true);", null)
-                                        }
-                                    }
-                                    webChromeClient = android.webkit.WebChromeClient()
-                                    loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
+                                    )
+                                    loadDataWithBaseURL(MapWebViewHelper.BASE_URL, html, "text/html", "UTF-8", null)
                                 }
                             },
                             modifier = Modifier.fillMaxSize()

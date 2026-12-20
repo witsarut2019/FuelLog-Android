@@ -498,39 +498,19 @@ fun LocationPickerDialog(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
                             WebView(ctx).apply {
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.allowFileAccess = true
-                                settings.loadWithOverviewMode = true
-                                settings.useWideViewPort = true
-                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                settings.userAgentString = "FuelLogAndroid/1.0"
-                                setBackgroundColor(android.graphics.Color.parseColor("#E5E7EB"))
-                                setOnTouchListener { v, event ->
-                                    if (event.action == android.view.MotionEvent.ACTION_DOWN ||
-                                        event.action == android.view.MotionEvent.ACTION_MOVE
-                                    ) {
-                                        v.parent?.requestDisallowInterceptTouchEvent(true)
-                                    }
-                                    false
-                                }
-                                webViewClient = object : WebViewClient() {
-                                    override fun shouldOverrideUrlLoading(
-                                        view: WebView?,
-                                        request: android.webkit.WebResourceRequest?
-                                    ): Boolean = true
-
-                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                MapWebViewHelper.configureSecureMapWebView(
+                                    webView = this,
+                                    context = ctx,
+                                    onPageReady = { view ->
                                         val syncJs = String.format(
                                             Locale.US,
                                             "if (window.setPin) window.setPin(%.7f, %.7f, 16); if (window.refreshMapSize) window.refreshMapSize();",
                                             selectedLat,
                                             selectedLng
                                         )
-                                        view?.evaluateJavascript(syncJs, null)
+                                        view.evaluateJavascript(syncJs, null)
                                     }
-                                }
-                                webChromeClient = WebChromeClient()
+                                )
                                 addJavascriptInterface(
                                     MapJsBridge(
                                         onTap = { lat, lng ->
@@ -556,7 +536,7 @@ fun LocationPickerDialog(
                                     "AndroidBridge"
                                 )
                                 loadDataWithBaseURL(
-                                    "file:///android_asset/",
+                                    MapWebViewHelper.BASE_URL,
                                     buildLeafletMapHtml(selectedLat, selectedLng),
                                     "text/html",
                                     "UTF-8",
@@ -646,8 +626,8 @@ private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="leaflet.css" />
-  <script src="leaflet.js"></script>
+  <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/leaflet.css" />
+  <script src="https://appassets.androidplatform.net/assets/leaflet.js"></script>
   <style>
     html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #e5e7eb; }
     .leaflet-control-attribution { font-size: 9px !important; opacity: 0.75; }
@@ -769,6 +749,32 @@ private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String 
 
 @SuppressLint("MissingPermission")
 private suspend fun getBestCurrentLocation(context: Context): Location? {
+    // 1. Google Play Services FusedLocationProviderClient (most accurate & reliable indoors + outdoors on Samsung/Android)
+    val gmsLoc = runCatching {
+        val client = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(context)
+        val fresh = withTimeoutOrNull(6000L) {
+            suspendCancellableCoroutine<Location?> { cont ->
+                val cts = com.google.android.gms.tasks.CancellationTokenSource()
+                cont.invokeOnCancellation { cts.cancel() }
+                client.getCurrentLocation(
+                    com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY,
+                    cts.token
+                )
+                    .addOnSuccessListener { loc -> if (cont.isActive) cont.resume(loc) }
+                    .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+            }
+        }
+        fresh ?: withTimeoutOrNull(2000L) {
+            suspendCancellableCoroutine<Location?> { cont ->
+                client.lastLocation
+                    .addOnSuccessListener { loc -> if (cont.isActive) cont.resume(loc) }
+                    .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+            }
+        }
+    }.getOrNull()
+    if (gmsLoc != null) return gmsLoc
+
+    // 2. Native Android LocationManager fallback (for devices without Google Play Services)
     val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
 
     suspend fun requestFreshFrom(provider: String, timeoutMs: Long): Location? {
@@ -790,18 +796,14 @@ private suspend fun getBestCurrentLocation(context: Context): Location? {
         }
     }
 
-    // 1. Android 12+ (API 31+): Try FUSED_PROVIDER first (combines GPS + Wi-Fi + Cell, works indoors & outdoors!)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        requestFreshFrom(LocationManager.FUSED_PROVIDER, 5500L)?.let { return it }
+        requestFreshFrom(LocationManager.FUSED_PROVIDER, 4500L)?.let { return it }
     }
-
-    // 2. Android 11+: Try NETWORK_PROVIDER first (instant Wi-Fi/Cell fix indoors), then GPS_PROVIDER (outdoors)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         requestFreshFrom(LocationManager.NETWORK_PROVIDER, 3500L)?.let { return it }
         requestFreshFrom(LocationManager.GPS_PROVIDER, 4500L)?.let { return it }
     }
 
-    // 3. Fallback to freshest last known location across all available providers
     val providers = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
         add(LocationManager.GPS_PROVIDER)
