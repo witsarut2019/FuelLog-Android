@@ -45,16 +45,35 @@ object ThaiFuelPriceService {
         }
 
         val live = runCatching {
+            if (!API_URL.startsWith("https://")) return@runCatching null
             val conn = (URL(API_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
+                instanceFollowRedirects = false
                 connectTimeout = 6000
                 readTimeout = 8000
                 setRequestProperty("User-Agent", "FuelLogAndroid/1.0")
                 setRequestProperty("Accept", "application/json")
             }
-            if (conn.responseCode != 200) return@runCatching null
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            parseBangchakJson(body)
+            try {
+                if (conn.responseCode != 200) return@runCatching null
+                val maxBytes = 1024 * 1024 // 1 MB response safety cap
+                val body = conn.inputStream.use { input ->
+                    val buffer = ByteArray(8192)
+                    val out = java.io.ByteArrayOutputStream()
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > maxBytes) return@use null
+                        out.write(buffer, 0, read)
+                    }
+                    out.toString(Charsets.UTF_8.name())
+                } ?: return@runCatching null
+                parseBangchakJson(body)
+            } finally {
+                conn.disconnect()
+            }
         }.getOrNull()
 
         if (live != null && live.items.isNotEmpty()) {

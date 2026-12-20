@@ -68,11 +68,19 @@ import kotlin.coroutines.resume
 import kotlin.math.max
 
 /**
+ * Verifies that a receipt path resolves strictly inside the app's private receipts/ directory.
+ */
+private fun isSafeReceiptFile(context: Context, file: File): Boolean = runCatching {
+    val receiptsRoot = File(context.filesDir, "receipts").canonicalPath + File.separator
+    file.exists() && file.isFile && file.canonicalPath.startsWith(receiptsRoot)
+}.getOrDefault(false)
+
+/**
  * Runs on-device ML Kit Text Recognition on a saved receipt image and parses fuel/expense fields.
  */
 suspend fun scanReceiptWithMlKit(context: Context, photoPath: String): ParsedReceiptData? {
     val file = File(photoPath)
-    if (!file.exists()) return null
+    if (!isSafeReceiptFile(context, file)) return null
     val rawText = suspendCancellableCoroutine<String?> { cont ->
         runCatching {
             val image = InputImage.fromFilePath(context, Uri.fromFile(file))
@@ -123,17 +131,21 @@ suspend fun saveReceiptImageFromUri(context: Context, uri: Uri): String? = withC
     }.getOrNull()
 }
 
-suspend fun loadReceiptBitmap(path: String, maxSizePx: Int = 1280): ImageBitmap? = withContext(Dispatchers.IO) {
+suspend fun loadReceiptBitmap(
+    context: Context,
+    path: String,
+    maxSizePx: Int = 1280
+): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
         val file = File(path)
-        if (!file.exists()) return@runCatching null
+        if (!isSafeReceiptFile(context, file)) return@runCatching null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
+        BitmapFactory.decodeFile(file.canonicalPath, bounds)
         val maxDim = max(bounds.outWidth, bounds.outHeight)
         var sample = 1
         while (maxDim / sample > maxSizePx) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        BitmapFactory.decodeFile(path, opts)?.asImageBitmap()
+        BitmapFactory.decodeFile(file.canonicalPath, opts)?.asImageBitmap()
     }.getOrNull()
 }
 
@@ -169,7 +181,7 @@ fun ReceiptAttachmentRow(
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     LaunchedEffect(photoPath) {
-        previewBitmap = if (photoPath.isNullOrBlank()) null else loadReceiptBitmap(photoPath, 360)
+        previewBitmap = if (photoPath.isNullOrBlank()) null else loadReceiptBitmap(context, photoPath, 360)
     }
 
     fun runOcrScan(path: String) {
@@ -382,10 +394,11 @@ fun ReceiptViewerDialog(
     isTh: Boolean,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     var fullBitmap by remember(photoPath) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(photoPath) {
-        fullBitmap = loadReceiptBitmap(photoPath, 1600)
+        fullBitmap = loadReceiptBitmap(context, photoPath, 1600)
     }
 
     Dialog(

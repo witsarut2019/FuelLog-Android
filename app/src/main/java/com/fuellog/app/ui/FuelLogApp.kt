@@ -203,24 +203,7 @@ fun FuelLogApp(
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val maxBytes = 10 * 1024 * 1024 // 10 MB safety limit
-            val content = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        val buffer = ByteArray(8192)
-                        val out = java.io.ByteArrayOutputStream()
-                        var total = 0
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            total += read
-                            if (total > maxBytes) return@use null
-                            out.write(buffer, 0, read)
-                        }
-                        out.toString(Charsets.UTF_8.name())
-                    }
-                }.getOrNull()
-            }
+            val content = readBoundedUtf8FromUri(context, uri)
             if (content.isNullOrBlank()) {
                 snackbarHostState.showSnackbar(strings.importCsvError)
                 return@launch
@@ -306,24 +289,7 @@ fun FuelLogApp(
         if (uri == null) return@rememberLauncherForActivityResult
         val isTh = state.language == AppLanguage.TH
         scope.launch {
-            val maxBytes = 10 * 1024 * 1024
-            val content = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        val buffer = ByteArray(8192)
-                        val out = java.io.ByteArrayOutputStream()
-                        var total = 0
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            total += read
-                            if (total > maxBytes) return@use null
-                            out.write(buffer, 0, read)
-                        }
-                        out.toString(Charsets.UTF_8.name())
-                    }
-                }.getOrNull()
-            }
+            val content = readBoundedUtf8FromUri(context, uri)
             if (content.isNullOrBlank()) {
                 snackbarHostState.showSnackbar(if (isTh) "ไฟล์สำรองไม่ถูกต้อง" else "Invalid backup file")
                 return@launch
@@ -915,4 +881,26 @@ fun FuelLogApp(
             }
         }
     }
+}
+
+private suspend fun readBoundedUtf8FromUri(
+    context: android.content.Context,
+    uri: android.net.Uri,
+    maxBytes: Int = 10 * 1024 * 1024
+): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(8192)
+            val out = java.io.ByteArrayOutputStream()
+            var total = 0
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > maxBytes) return@use null
+                out.write(buffer, 0, read)
+            }
+            out.toString(Charsets.UTF_8.name())
+        }
+    }.getOrNull()
 }

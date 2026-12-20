@@ -114,51 +114,60 @@ object FullBackupManager {
         return root.toString(2)
     }
 
+    private const val MAX_VEHICLES = 50
+    private const val MAX_ENTRIES_PER_VEHICLE = 10_000
+    private const val MAX_TEXT_LEN = 500
+
     fun importFromJson(jsonText: String): FullAppBackup? {
+        if (jsonText.length > 10 * 1024 * 1024) return null
         return runCatching {
             val root = JSONObject(jsonText)
             val arr = root.optJSONArray("vehicles") ?: return null
+            val vehicleCount = arr.length().coerceAtMost(MAX_VEHICLES)
             val bundles = buildList {
-                for (i in 0 until arr.length()) {
+                for (i in 0 until vehicleCount) {
                     val item = arr.getJSONObject(i)
                     val vObj = item.getJSONObject("vehicle")
                     val vehicle = Vehicle(
                         id = 0L,
-                        name = vObj.optString("name").ifBlank { "My Car" },
-                        brand = vObj.optString("brand"),
-                        modelKey = vObj.optString("modelKey"),
-                        makeModel = vObj.optString("makeModel"),
-                        licensePlate = vObj.optString("licensePlate"),
-                        year = if (vObj.has("year") && !vObj.isNull("year")) vObj.optInt("year") else null,
+                        name = vObj.optString("name").trim().take(120).ifBlank { "My Car" },
+                        brand = vObj.optString("brand").trim().take(80),
+                        modelKey = vObj.optString("modelKey").trim().take(80),
+                        makeModel = vObj.optString("makeModel").trim().take(120),
+                        licensePlate = vObj.optString("licensePlate").trim().take(40),
+                        year = if (vObj.has("year") && !vObj.isNull("year")) {
+                            vObj.optInt("year").takeIf { it in 1900..2100 }
+                        } else null,
                         fuelType = parseEnum(vObj.optString("fuelType"), FuelType.GASOHOL_95),
-                        tankCapacityLiters = optNullableDouble(vObj, "tankCapacityLiters"),
-                        initialOdometerKm = vObj.optDouble("initialOdometerKm", 0.0),
+                        tankCapacityLiters = optNullableDouble(vObj, "tankCapacityLiters", 0.0, 2000.0),
+                        initialOdometerKm = safeDouble(vObj, "initialOdometerKm", 0.0, 0.0, 10_000_000.0),
                         colorHex = vObj.optLong("colorHex", 0xFF0F766E),
-                        notes = vObj.optString("notes"),
-                        createdAt = vObj.optLong("createdAt", System.currentTimeMillis())
+                        notes = vObj.optString("notes").trim().take(MAX_TEXT_LEN),
+                        createdAt = vObj.optLong("createdAt", System.currentTimeMillis()).coerceAtLeast(0L)
                     )
 
                     val fuels = buildList {
                         val fArr = item.optJSONArray("fuelEntries")
                         if (fArr != null) {
-                            for (j in 0 until fArr.length()) {
+                            val count = fArr.length().coerceAtMost(MAX_ENTRIES_PER_VEHICLE)
+                            for (j in 0 until count) {
                                 val f = fArr.getJSONObject(j)
                                 add(
                                     FuelEntry(
                                         id = 0L,
                                         vehicleId = 0L,
-                                        timestamp = f.optLong("timestamp", System.currentTimeMillis()),
-                                        odometerKm = f.optDouble("odometerKm", 0.0),
-                                        liters = f.optDouble("liters", 0.0),
-                                        pricePerLiter = f.optDouble("pricePerLiter", 0.0),
-                                        totalCost = f.optDouble("totalCost", 0.0),
+                                        timestamp = f.optLong("timestamp", System.currentTimeMillis()).coerceAtLeast(0L),
+                                        odometerKm = safeDouble(f, "odometerKm", 0.0, 0.0, 10_000_000.0),
+                                        liters = safeDouble(f, "liters", 0.0, 0.0, 5_000.0),
+                                        pricePerLiter = safeDouble(f, "pricePerLiter", 0.0, 0.0, 10_000.0),
+                                        totalCost = safeDouble(f, "totalCost", 0.0, 0.0, 10_000_000.0),
                                         fuelType = parseEnum(f.optString("fuelType"), vehicle.fuelType),
                                         isFullTank = f.optBoolean("isFullTank", true),
                                         isMissedPrevious = f.optBoolean("isMissedPrevious", false),
-                                        stationName = f.optString("stationName"),
-                                        notes = f.optString("notes"),
-                                        latitude = optNullableDouble(f, "latitude"),
-                                        longitude = optNullableDouble(f, "longitude")
+                                        stationName = f.optString("stationName").trim().take(160),
+                                        notes = f.optString("notes").trim().take(MAX_TEXT_LEN),
+                                        latitude = optNullableDouble(f, "latitude", -90.0, 90.0),
+                                        longitude = optNullableDouble(f, "longitude", -180.0, 180.0)
                                     )
                                 )
                             }
@@ -168,21 +177,22 @@ object FullBackupManager {
                     val expenses = buildList {
                         val eArr = item.optJSONArray("expenseEntries")
                         if (eArr != null) {
-                            for (j in 0 until eArr.length()) {
+                            val count = eArr.length().coerceAtMost(MAX_ENTRIES_PER_VEHICLE)
+                            for (j in 0 until count) {
                                 val e = eArr.getJSONObject(j)
                                 add(
                                     ExpenseEntry(
                                         id = 0L,
                                         vehicleId = 0L,
-                                        timestamp = e.optLong("timestamp", System.currentTimeMillis()),
-                                        title = e.optString("title").ifBlank { "Expense" },
+                                        timestamp = e.optLong("timestamp", System.currentTimeMillis()).coerceAtLeast(0L),
+                                        title = e.optString("title").trim().take(160).ifBlank { "Expense" },
                                         category = parseEnum(e.optString("category"), ExpenseCategory.OTHER),
-                                        amount = e.optDouble("amount", 0.0),
-                                        odometerKm = optNullableDouble(e, "odometerKm"),
-                                        vendor = e.optString("vendor"),
-                                        notes = e.optString("notes"),
-                                        latitude = optNullableDouble(e, "latitude"),
-                                        longitude = optNullableDouble(e, "longitude")
+                                        amount = safeDouble(e, "amount", 0.0, 0.0, 100_000_000.0),
+                                        odometerKm = optNullableDouble(e, "odometerKm", 0.0, 10_000_000.0),
+                                        vendor = e.optString("vendor").trim().take(160),
+                                        notes = e.optString("notes").trim().take(MAX_TEXT_LEN),
+                                        latitude = optNullableDouble(e, "latitude", -90.0, 90.0),
+                                        longitude = optNullableDouble(e, "longitude", -180.0, 180.0)
                                     )
                                 )
                             }
@@ -192,21 +202,26 @@ object FullBackupManager {
                     val reminders = buildList {
                         val rArr = item.optJSONArray("reminders")
                         if (rArr != null) {
-                            for (j in 0 until rArr.length()) {
+                            val count = rArr.length().coerceAtMost(MAX_ENTRIES_PER_VEHICLE)
+                            for (j in 0 until count) {
                                 val r = rArr.getJSONObject(j)
                                 add(
                                     ReminderEntry(
                                         id = 0L,
                                         vehicleId = 0L,
-                                        title = r.optString("title").ifBlank { "Reminder" },
+                                        title = r.optString("title").trim().take(160).ifBlank { "Reminder" },
                                         type = parseEnum(r.optString("type"), ReminderType.OTHER),
-                                        dueDateMillis = if (r.has("dueDateMillis") && !r.isNull("dueDateMillis")) r.optLong("dueDateMillis") else null,
-                                        dueOdometerKm = optNullableDouble(r, "dueOdometerKm"),
-                                        repeatMonths = if (r.has("repeatMonths") && !r.isNull("repeatMonths")) r.optInt("repeatMonths") else null,
-                                        repeatKm = optNullableDouble(r, "repeatKm"),
+                                        dueDateMillis = if (r.has("dueDateMillis") && !r.isNull("dueDateMillis")) {
+                                            r.optLong("dueDateMillis").takeIf { it > 0L }
+                                        } else null,
+                                        dueOdometerKm = optNullableDouble(r, "dueOdometerKm", 0.0, 10_000_000.0),
+                                        repeatMonths = if (r.has("repeatMonths") && !r.isNull("repeatMonths")) {
+                                            r.optInt("repeatMonths").takeIf { it in 1..120 }
+                                        } else null,
+                                        repeatKm = optNullableDouble(r, "repeatKm", 0.0, 1_000_000.0),
                                         isCompleted = r.optBoolean("isCompleted", false),
-                                        notes = r.optString("notes"),
-                                        createdAt = r.optLong("createdAt", System.currentTimeMillis())
+                                        notes = r.optString("notes").trim().take(MAX_TEXT_LEN),
+                                        createdAt = r.optLong("createdAt", System.currentTimeMillis()).coerceAtLeast(0L)
                                     )
                                 )
                             }
@@ -219,16 +234,32 @@ object FullBackupManager {
             if (bundles.isEmpty()) return null
             FullAppBackup(
                 schemaVersion = root.optInt("schemaVersion", 1),
-                exportedAt = root.optLong("exportedAt", System.currentTimeMillis()),
+                exportedAt = root.optLong("exportedAt", System.currentTimeMillis()).coerceAtLeast(0L),
                 bundles = bundles
             )
         }.getOrNull()
     }
 
-    private fun optNullableDouble(obj: JSONObject, key: String): Double? {
+    private fun safeDouble(
+        obj: JSONObject,
+        key: String,
+        fallback: Double,
+        minVal: Double,
+        maxVal: Double
+    ): Double {
+        val v = obj.optDouble(key, fallback)
+        return if (v.isFinite()) v.coerceIn(minVal, maxVal) else fallback
+    }
+
+    private fun optNullableDouble(
+        obj: JSONObject,
+        key: String,
+        minVal: Double = -Double.MAX_VALUE,
+        maxVal: Double = Double.MAX_VALUE
+    ): Double? {
         if (!obj.has(key) || obj.isNull(key)) return null
         val v = obj.optDouble(key, Double.NaN)
-        return if (v.isNaN()) null else v
+        return if (v.isFinite() && v in minVal..maxVal) v else null
     }
 
     private inline fun <reified T : Enum<T>> parseEnum(name: String, fallback: T): T {

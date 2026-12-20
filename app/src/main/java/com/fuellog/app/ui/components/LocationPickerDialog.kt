@@ -825,17 +825,35 @@ private suspend fun getBestCurrentLocation(context: Context): Location? {
 }
 
 private fun httpGetJson(urlString: String): String? {
+    if (!urlString.startsWith("https://")) return null
     return runCatching {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            instanceFollowRedirects = false
             connectTimeout = 6000
             readTimeout = 8000
             setRequestProperty("User-Agent", "FuelLogApp/1.0 (https://github.com/witsarut2019/FuelLog-Android)")
             setRequestProperty("Accept", "application/json")
         }
-        if (conn.responseCode == 200) {
-            conn.inputStream.bufferedReader().use { it.readText() }
-        } else null
+        try {
+            if (conn.responseCode != 200) return@runCatching null
+            val maxBytes = 2 * 1024 * 1024 // 2 MB safety cap
+            conn.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                val out = java.io.ByteArrayOutputStream()
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    total += read
+                    if (total > maxBytes) return@use null
+                    out.write(buffer, 0, read)
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
+        } finally {
+            conn.disconnect()
+        }
     }.getOrNull()
 }
 
