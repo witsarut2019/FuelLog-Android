@@ -84,10 +84,10 @@ fun FuelHistoryMapDialog(
         <html>
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-          <link rel="stylesheet" href="file:///android_asset/leaflet.css"/>
-          <script src="file:///android_asset/leaflet.js"></script>
+          <link rel="stylesheet" href="leaflet.css"/>
+          <script src="leaflet.js"></script>
           <style>
-            html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#0F172A; font-family:-apple-system,sans-serif; }
+            html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#E5E7EB; font-family:-apple-system,sans-serif; }
           </style>
         </head>
         <body>
@@ -95,10 +95,23 @@ fun FuelHistoryMapDialog(
           <script>
             var pins = $markersJson;
             var map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 11);
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            var cartoLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+              subdomains: 'abcd',
               maxZoom: 19,
               attribution: '&copy; CartoDB'
-            }).addTo(map);
+            });
+            var esriLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+              maxZoom: 19,
+              attribution: '&copy; Esri'
+            });
+            var tileErrCount = 0;
+            cartoLayer.on('tileerror', function() {
+              tileErrCount++;
+              if (tileErrCount >= 4 && !map.hasLayer(esriLayer)) {
+                esriLayer.addTo(map);
+              }
+            });
+            cartoLayer.addTo(map);
             var bounds = [];
             pins.forEach(function(p) {
               var color = p.isEv ? '#007AFF' : '#10B981';
@@ -122,6 +135,7 @@ fun FuelHistoryMapDialog(
             } else if (bounds.length > 1) {
               map.fitBounds(bounds, { padding: [36, 36] });
             }
+            setTimeout(function() { map.invalidateSize(true); }, 150);
           </script>
         </body>
         </html>
@@ -227,8 +241,27 @@ fun FuelHistoryMapDialog(
                                 WebView(ctx).apply {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
-                                    webViewClient = WebViewClient()
-                                    loadDataWithBaseURL("https://fuellog.local/", html, "text/html", "UTF-8", null)
+                                    settings.allowFileAccess = true
+                                    settings.loadWithOverviewMode = true
+                                    settings.useWideViewPort = true
+                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                    settings.userAgentString = "FuelLogAndroid/1.0"
+                                    setBackgroundColor(android.graphics.Color.parseColor("#E5E7EB"))
+                                    setOnTouchListener { v, event ->
+                                        if (event.action == android.view.MotionEvent.ACTION_DOWN ||
+                                            event.action == android.view.MotionEvent.ACTION_MOVE
+                                        ) {
+                                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                                        }
+                                        false
+                                    }
+                                    webViewClient = object : WebViewClient() {
+                                        override fun onPageFinished(view: WebView?, url: String?) {
+                                            view?.evaluateJavascript("if (typeof map !== 'undefined') map.invalidateSize(true);", null)
+                                        }
+                                    }
+                                    webChromeClient = android.webkit.WebChromeClient()
+                                    loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
                                 }
                             },
                             modifier = Modifier.fillMaxSize()
