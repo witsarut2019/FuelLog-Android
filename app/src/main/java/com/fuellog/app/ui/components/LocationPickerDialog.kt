@@ -751,7 +751,9 @@ private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String 
           opacity: 1,
           fillOpacity: 0.95
         }).addTo(nearbyLayer);
-        circle.bindTooltip(item.name, { direction: 'top' });
+        var tipEl = document.createElement('span');
+        tipEl.textContent = item.name || '';
+        circle.bindTooltip(tipEl, { direction: 'top' });
         circle.on('click', function() {
           mainMarker.setLatLng([item.lat, item.lng]);
           if (window.AndroidBridge) window.AndroidBridge.onStationSelect(item.name, item.lat, item.lng);
