@@ -156,6 +156,8 @@ fun LocationPickerDialog(
     // Default to Bangkok center if no previous coordinate
     var selectedLat by remember { mutableDoubleStateOf(initialLatitude ?: 13.7563) }
     var selectedLng by remember { mutableDoubleStateOf(initialLongitude ?: 100.5018) }
+    var userGpsLat by remember { mutableStateOf<Double?>(null) }
+    var userGpsLng by remember { mutableStateOf<Double?>(null) }
     var placeName by remember { mutableStateOf(initialName) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
@@ -191,8 +193,11 @@ fun LocationPickerDialog(
         scope.launch {
             isSearching = true
             statusMessage = null
+            val refLat = userGpsLat ?: selectedLat
+            val refLng = userGpsLng ?: selectedLng
+            val cachedNearby = nearbyPins
             val results = withContext(Dispatchers.IO) {
-                searchNominatimPlaces(q, selectedLat, selectedLng)
+                searchNominatimPlaces(q, refLat, refLng, cachedNearby)
             }
             searchResults = results
             showResultsDropdown = results.isNotEmpty()
@@ -214,8 +219,11 @@ fun LocationPickerDialog(
         }
         delay(450L)
         isSearching = true
+        val refLat = userGpsLat ?: selectedLat
+        val refLng = userGpsLng ?: selectedLng
+        val cachedNearby = nearbyPins
         val results = withContext(Dispatchers.IO) {
-            searchNominatimPlaces(q, selectedLat, selectedLng)
+            searchNominatimPlaces(q, refLat, refLng, cachedNearby)
         }
         if (searchQuery.trim() == q) {
             searchResults = results
@@ -225,8 +233,8 @@ fun LocationPickerDialog(
     }
 
     fun triggerNearbyGasStations(
-        lat: Double = selectedLat,
-        lng: Double = selectedLng,
+        lat: Double = userGpsLat ?: selectedLat,
+        lng: Double = userGpsLng ?: selectedLng,
         openDropdown: Boolean = true
     ) {
         scope.launch {
@@ -263,6 +271,8 @@ fun LocationPickerDialog(
             }
             val loc = getBestCurrentLocation(context)
             if (loc != null) {
+                userGpsLat = loc.latitude
+                userGpsLng = loc.longitude
                 moveMapTo(loc.latitude, loc.longitude, 16.5)
                 val resolvedName = withContext(Dispatchers.IO) {
                     reverseGeocodePlace(loc.latitude, loc.longitude)
@@ -829,45 +839,105 @@ private fun httpGetJson(urlString: String): String? {
     }.getOrNull()
 }
 
+private fun parseNominatimJson(
+    body: String,
+    nearLat: Double,
+    nearLng: Double
+): List<PlaceSearchResult> = runCatching {
+    val arr = JSONArray(body)
+    buildList {
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            val lat = obj.optString("lat").toDoubleOrNull() ?: continue
+            val lng = obj.optString("lon").toDoubleOrNull() ?: continue
+            val full = obj.optString("display_name")
+            val parts = full.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            val primary = obj.optString("name").ifBlank { parts.firstOrNull().orEmpty() }
+            val subtitle = parts.drop(1).take(3).joinToString(", ")
+            if (primary.isNotBlank()) {
+                add(
+                    PlaceSearchResult(
+                        name = primary,
+                        subtitle = subtitle,
+                        lat = lat,
+                        lng = lng,
+                        distanceMeters = haversineMeters(nearLat, nearLng, lat, lng)
+                    )
+                )
+            }
+        }
+    }
+}.getOrDefault(emptyList())
+
+private fun expandThaiFuelQueryTokens(query: String): List<String> {
+    val q = query.trim().lowercase(Locale.ROOT)
+    val aliases = mapOf(
+        "ptt" to listOf("ptt", "ปตท"),
+        "ปตท" to listOf("ปตท", "ptt"),
+        "bangchak" to listOf("bangchak", "บางจาก"),
+        "บางจาก" to listOf("บางจาก", "bangchak"),
+        "shell" to listOf("shell", "เชลล์"),
+        "เชลล์" to listOf("เชลล์", "shell"),
+        "caltex" to listOf("caltex", "คาลเท็กซ์"),
+        "คาลเท็กซ์" to listOf("คาลเท็กซ์", "caltex"),
+        "susco" to listOf("susco", "ซัสโก้"),
+        "ซัสโก้" to listOf("ซัสโก้", "susco"),
+        "esso" to listOf("esso", "เอสโซ่"),
+        "เอสโซ่" to listOf("เอสโซ่", "esso"),
+        "pt" to listOf("pt", "พีที"),
+        "พีที" to listOf("พีที", "pt")
+    )
+    return aliases[q] ?: listOf(q)
+}
+
 private fun searchNominatimPlaces(
     query: String,
     nearLat: Double,
-    nearLng: Double
+    nearLng: Double,
+    cachedNearby: List<PlaceSearchResult> = emptyList()
 ): List<PlaceSearchResult> {
+    val combined = mutableListOf<PlaceSearchResult>()
+
+    // 1. Instant match from already-fetched nearby gas stations (recomputed from ref GPS)
+    val tokens = expandThaiFuelQueryTokens(query)
+    cachedNearby.forEach { st ->
+        val haystack = "${st.name} ${st.subtitle}".lowercase(Locale.ROOT)
+        if (tokens.any { tok -> haystack.contains(tok) }) {
+            combined.add(st.copy(distanceMeters = haversineMeters(nearLat, nearLng, st.lat, st.lng)))
+        }
+    }
+
+    // 2. Strictly bounded local search within ~25 km so nearby stations are prioritized over distant provinces
     val encoded = URLEncoder.encode(query, "UTF-8")
-    // Bias results within ~25 km of the current pin/GPS without strictly excluding nationwide matches
     val delta = 0.22
     val left = String.format(Locale.US, "%.4f", nearLng - delta)
     val top = String.format(Locale.US, "%.4f", nearLat + delta)
     val right = String.format(Locale.US, "%.4f", nearLng + delta)
     val bottom = String.format(Locale.US, "%.4f", nearLat - delta)
-    val url = "https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=th&accept-language=th,en&viewbox=$left,$top,$right,$bottom&q=$encoded"
-    val body = httpGetJson(url) ?: return emptyList()
-    return runCatching {
-        val arr = JSONArray(body)
-        buildList {
-            for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
-                val lat = obj.optString("lat").toDoubleOrNull() ?: continue
-                val lng = obj.optString("lon").toDoubleOrNull() ?: continue
-                val full = obj.optString("display_name")
-                val parts = full.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                val primary = obj.optString("name").ifBlank { parts.firstOrNull().orEmpty() }
-                val subtitle = parts.drop(1).take(3).joinToString(", ")
-                if (primary.isNotBlank()) {
-                    add(
-                        PlaceSearchResult(
-                            name = primary,
-                            subtitle = subtitle,
-                            lat = lat,
-                            lng = lng,
-                            distanceMeters = haversineMeters(nearLat, nearLng, lat, lng)
-                        )
-                    )
-                }
-            }
-        }.sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
-    }.getOrDefault(emptyList())
+    val boundedUrl = "https://nominatim.openstreetmap.org/search?format=json&limit=15&countrycodes=th&accept-language=th,en&bounded=1&viewbox=$left,$top,$right,$bottom&q=$encoded"
+    httpGetJson(boundedUrl)?.let { body ->
+        combined.addAll(parseNominatimJson(body, nearLat, nearLng))
+    }
+
+    // 3. Fallback nationwide search if fewer than 5 nearby matches were found
+    if (combined.size < 5) {
+        val globalUrl = "https://nominatim.openstreetmap.org/search?format=json&limit=15&countrycodes=th&accept-language=th,en&viewbox=$left,$top,$right,$bottom&q=$encoded"
+        httpGetJson(globalUrl)?.let { body ->
+            combined.addAll(parseNominatimJson(body, nearLat, nearLng))
+        }
+    }
+
+    // 4. Deduplicate stations within ~60m of each other and strictly sort by nearest distance first
+    val deduped = mutableListOf<PlaceSearchResult>()
+    combined.sortedBy { it.distanceMeters ?: Double.MAX_VALUE }.forEach { candidate ->
+        val isDup = deduped.any { existing ->
+            haversineMeters(existing.lat, existing.lng, candidate.lat, candidate.lng) < 60.0
+        }
+        if (!isDup) {
+            deduped.add(candidate)
+        }
+    }
+    return deduped.take(10)
 }
 
 private fun reverseGeocodePlace(lat: Double, lng: Double): String? {
