@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -447,4 +448,41 @@ fun ThaiFuelPriceBoardPill(
         }
     }
 }
+
+/**
+ * Minimalist FuelLog App Brand Logo mark (uses the exact minimalist adaptive icon vectors
+ * so the Overview header matches the launcher icon and launch splash screen).
+ */
+@Composable
+fun FuelLogMinimalLogo(
+    size: Dp = 34.dp,
+    modifier: Modifier = Modifier
+) {
+    val corner = size * 0.28f
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(corner)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_launcher_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Image(
+            painter = painterResource(id = R.drawable.ic_launcher_foreground),
+            contentDescription = "FuelLog Logo",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.38f
+                    scaleY = 1.38f
+                }
+        )
+    }
+}
+
 

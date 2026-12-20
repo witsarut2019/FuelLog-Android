@@ -358,20 +358,7 @@ fun FuelLogApp(viewModel: FuelLogViewModel) {
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (currentTab == MainTab.DASHBOARD) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.LocalGasStation,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    com.fuellog.app.ui.components.FuelLogMinimalLogo(size = 34.dp)
                                     Spacer(Modifier.width(10.dp))
                                 }
                                 val title = when (currentTab) {
