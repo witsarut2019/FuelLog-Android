@@ -351,6 +351,16 @@ fun FuelLogApp(
     var isAppUnlocked by remember { mutableStateOf(false) }
     var showSplashLaunch by remember { mutableStateOf(true) }
 
+    // Protect sensitive documents & financial data in Recent Apps when App Lock is enabled
+    androidx.compose.runtime.LaunchedEffect(state.appLockEnabled) {
+        val window = (context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        if (state.appLockEnabled) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
     FuelLogTheme(darkTheme = isDarkTheme) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (state.appLockEnabled && !isAppUnlocked) {
@@ -724,6 +734,7 @@ fun FuelLogApp(
                                     val shared = withContext(Dispatchers.IO) {
                                         runCatching {
                                             val dir = java.io.File(context.cacheDir, "backups").apply { mkdirs() }
+                                            dir.listFiles()?.forEach { old -> runCatching { old.delete() } }
                                             val dateTag = java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US)
                                                 .format(java.util.Date())
                                             val outFile = java.io.File(dir, "FuelLog-Backup-$dateTag.json")

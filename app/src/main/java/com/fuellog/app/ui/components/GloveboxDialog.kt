@@ -288,8 +288,13 @@ fun GloveboxDialog(
                                             FilledTonalButton(
                                                 onClick = {
                                                     runCatching {
-                                                        val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${doc.emergencyPhone.trim()}"))
-                                                        context.startActivity(dial)
+                                                        val safePhone = doc.emergencyPhone.filter {
+                                                            it.isDigit() || it == '+' || it == '-' || it == '*' || it == '#'
+                                                        }
+                                                        if (safePhone.isNotBlank()) {
+                                                            val dial = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(safePhone)}"))
+                                                            context.startActivity(dial)
+                                                        }
                                                     }
                                                 },
                                                 shape = RoundedCornerShape(10.dp),

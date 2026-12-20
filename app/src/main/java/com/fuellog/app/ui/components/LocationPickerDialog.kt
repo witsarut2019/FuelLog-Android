@@ -161,7 +161,8 @@ fun LocationPickerDialog(
     fun moveMapTo(lat: Double, lng: Double, zoom: Int = 16) {
         selectedLat = lat
         selectedLng = lng
-        webViewRef?.evaluateJavascript("window.setPin($lat, $lng, $zoom);", null)
+        val js = String.format(Locale.US, "if (window.setPin) window.setPin(%.7f, %.7f, %d);", lat, lng, zoom)
+        webViewRef?.evaluateJavascript(js, null)
     }
 
     fun showNearbyPinsOnMap(stations: List<PlaceSearchResult>) {
@@ -176,7 +177,7 @@ fun LocationPickerDialog(
             )
         }
         val escaped = JSONObject.quote(jsonArr.toString())
-        webViewRef?.evaluateJavascript("window.setNearbyPins(JSON.parse($escaped));", null)
+        webViewRef?.evaluateJavascript("if (window.setNearbyPins) window.setNearbyPins(JSON.parse($escaped));", null)
     }
 
     fun triggerSearch() {
@@ -218,6 +219,16 @@ fun LocationPickerDialog(
         scope.launch {
             isSearching = true
             statusMessage = if (isTh) "กำลังดึงตำแหน่ง GPS..." else "Getting GPS location..."
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            val locationOn = lm != null && (
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm.isLocationEnabled
+                else lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            )
+            if (!locationOn) {
+                statusMessage = if (isTh) "กรุณาเปิดบริการตำแหน่ง (Location/GPS) ของเครื่องก่อนครับ" else "Please enable device Location / GPS in system settings."
+                isSearching = false
+                return@launch
+            }
             val loc = getBestCurrentLocation(context)
             if (loc != null) {
                 moveMapTo(loc.latitude, loc.longitude, 16)
@@ -233,7 +244,7 @@ fun LocationPickerDialog(
                     return@launch
                 }
             } else {
-                statusMessage = if (isTh) "ไม่สามารถดึงพิกัด GPS ได้ กรุณาเปิด GPS หรือแตะบนแผนที่" else "Unable to get GPS fix. Enable GPS or tap the map."
+                statusMessage = if (isTh) "ไม่สามารถดึงพิกัด GPS ได้ ลองเปิด Wi-Fi/GPS หรือแตะปักหมุดบนแผนที่" else "Unable to get GPS fix. Enable Wi-Fi/GPS or tap the map."
             }
             isSearching = false
         }
@@ -263,6 +274,17 @@ fun LocationPickerDialog(
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
+        }
+    }
+
+    // Auto-center on current GPS location when opening map without an existing pin
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (initialLatitude == null && initialLongitude == null) {
+            val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasFine || hasCoarse) {
+                fetchCurrentGpsLocation()
+            }
         }
     }
 
@@ -481,7 +503,7 @@ fun LocationPickerDialog(
                                 settings.allowFileAccess = true
                                 settings.loadWithOverviewMode = true
                                 settings.useWideViewPort = true
-                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                 settings.userAgentString = "FuelLogAndroid/1.0"
                                 setBackgroundColor(android.graphics.Color.parseColor("#E5E7EB"))
                                 setOnTouchListener { v, event ->
@@ -493,8 +515,19 @@ fun LocationPickerDialog(
                                     false
                                 }
                                 webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: android.webkit.WebResourceRequest?
+                                    ): Boolean = true
+
                                     override fun onPageFinished(view: WebView?, url: String?) {
-                                        view?.evaluateJavascript("if (window.refreshMapSize) window.refreshMapSize();", null)
+                                        val syncJs = String.format(
+                                            Locale.US,
+                                            "if (window.setPin) window.setPin(%.7f, %.7f, 16); if (window.refreshMapSize) window.refreshMapSize();",
+                                            selectedLat,
+                                            selectedLng
+                                        )
+                                        view?.evaluateJavascript(syncJs, null)
                                     }
                                 }
                                 webChromeClient = WebChromeClient()
@@ -736,37 +769,43 @@ private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String 
 private suspend fun getBestCurrentLocation(context: Context): Location? {
     val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
 
-    // 1. Try fresh single location request on Android 11+
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val provider = when {
-            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-            else -> null
-        }
-        if (provider != null) {
-            val fresh = withTimeoutOrNull(4500L) {
-                suspendCancellableCoroutine<Location?> { cont ->
-                    val signal = CancellationSignal()
-                    cont.invokeOnCancellation { signal.cancel() }
-                    runCatching {
-                        lm.getCurrentLocation(provider, signal, context.mainExecutor) { loc ->
-                            if (cont.isActive) cont.resume(loc)
-                        }
-                    }.onFailure {
-                        if (cont.isActive) cont.resume(null)
+    suspend fun requestFreshFrom(provider: String, timeoutMs: Long): Location? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val enabled = runCatching { lm.isProviderEnabled(provider) }.getOrDefault(false)
+        if (!enabled) return null
+        return withTimeoutOrNull(timeoutMs) {
+            suspendCancellableCoroutine<Location?> { cont ->
+                val signal = CancellationSignal()
+                cont.invokeOnCancellation { signal.cancel() }
+                runCatching {
+                    lm.getCurrentLocation(provider, signal, context.mainExecutor) { loc ->
+                        if (cont.isActive) cont.resume(loc)
                     }
+                }.onFailure {
+                    if (cont.isActive) cont.resume(null)
                 }
             }
-            if (fresh != null) return fresh
         }
     }
 
-    // 2. Fallback to most accurate last known location
-    val providers = listOf(
-        LocationManager.GPS_PROVIDER,
-        LocationManager.NETWORK_PROVIDER,
-        LocationManager.PASSIVE_PROVIDER
-    )
+    // 1. Android 12+ (API 31+): Try FUSED_PROVIDER first (combines GPS + Wi-Fi + Cell, works indoors & outdoors!)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        requestFreshFrom(LocationManager.FUSED_PROVIDER, 5500L)?.let { return it }
+    }
+
+    // 2. Android 11+: Try NETWORK_PROVIDER first (instant Wi-Fi/Cell fix indoors), then GPS_PROVIDER (outdoors)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        requestFreshFrom(LocationManager.NETWORK_PROVIDER, 3500L)?.let { return it }
+        requestFreshFrom(LocationManager.GPS_PROVIDER, 4500L)?.let { return it }
+    }
+
+    // 3. Fallback to freshest last known location across all available providers
+    val providers = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        add(LocationManager.GPS_PROVIDER)
+        add(LocationManager.NETWORK_PROVIDER)
+        add(LocationManager.PASSIVE_PROVIDER)
+    }
     return providers.mapNotNull { p ->
         runCatching { lm.getLastKnownLocation(p) }.getOrNull()
     }.maxByOrNull { it.time }

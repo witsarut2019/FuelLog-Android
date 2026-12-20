@@ -76,6 +76,9 @@ fun FuelHistoryMapDialog(
             arr.put(obj)
         }
         arr.toString()
+            .replace("</", "<\\/")
+            .replace("\u2028", "\\u2028")
+            .replace("\u2029", "\\u2029")
     }
 
     val html = remember(markersJson) {
@@ -123,11 +126,20 @@ fun FuelHistoryMapDialog(
                 opacity: 1,
                 fillOpacity: 0.92
               }).addTo(map);
-              marker.bindPopup(
-                '<b>' + p.name + '</b><br/>' +
-                p.date + '<br/>' +
-                '<span style="color:#007AFF;font-weight:700;">' + p.cost + '</span> (' + p.price + ')'
-              );
+              var popupEl = document.createElement('div');
+              var titleEl = document.createElement('b');
+              titleEl.textContent = p.name || '';
+              popupEl.appendChild(titleEl);
+              popupEl.appendChild(document.createElement('br'));
+              popupEl.appendChild(document.createTextNode(p.date || ''));
+              popupEl.appendChild(document.createElement('br'));
+              var costEl = document.createElement('span');
+              costEl.style.color = '#007AFF';
+              costEl.style.fontWeight = '700';
+              costEl.textContent = p.cost || '';
+              popupEl.appendChild(costEl);
+              popupEl.appendChild(document.createTextNode(' (' + (p.price || '') + ')'));
+              marker.bindPopup(popupEl);
               bounds.push([p.lat, p.lng]);
             });
             if (bounds.length === 1) {
@@ -244,7 +256,7 @@ fun FuelHistoryMapDialog(
                                     settings.allowFileAccess = true
                                     settings.loadWithOverviewMode = true
                                     settings.useWideViewPort = true
-                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                     settings.userAgentString = "FuelLogAndroid/1.0"
                                     setBackgroundColor(android.graphics.Color.parseColor("#E5E7EB"))
                                     setOnTouchListener { v, event ->
@@ -256,6 +268,11 @@ fun FuelHistoryMapDialog(
                                         false
                                     }
                                     webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: WebView?,
+                                            request: android.webkit.WebResourceRequest?
+                                        ): Boolean = true
+
                                         override fun onPageFinished(view: WebView?, url: String?) {
                                             view?.evaluateJavascript("if (typeof map !== 'undefined') map.invalidateSize(true);", null)
                                         }
