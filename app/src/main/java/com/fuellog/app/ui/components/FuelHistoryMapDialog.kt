@@ -1,8 +1,8 @@
 package com.fuellog.app.ui.components
 
-import android.annotation.SuppressLint
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.view.MotionEvent
+import android.view.ViewGroup
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,11 +25,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -37,15 +43,17 @@ import androidx.compose.ui.window.DialogProperties
 import com.fuellog.app.data.local.AppLanguage
 import com.fuellog.app.data.model.FuelEntry
 import com.fuellog.app.ui.i18n.LocalStrings
-import org.json.JSONArray
-import org.json.JSONObject
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
 import java.util.Locale
+import kotlin.math.abs
 
 /**
- * Interactive Fuel & EV Charging History Map displaying every geotagged refill/charge entry
- * as color-coded Leaflet markers with station, date, price/unit, and total cost popups.
+ * Native Android osmdroid OpenStreetMap Fuel & EV History Map (zero WebView).
+ * Plots every valid geotagged refill/charge entry as native color-coded markers with tap details.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun FuelHistoryMapDialog(
     fuelEntries: List<FuelEntry>,
@@ -53,6 +61,7 @@ fun FuelHistoryMapDialog(
 ) {
     val strings = LocalStrings.current
     val isTh = strings.language == AppLanguage.TH
+    val context = LocalContext.current
 
     val pinnedEntries = remember(fuelEntries) {
         fuelEntries.filter { e ->
@@ -60,105 +69,23 @@ fun FuelHistoryMapDialog(
             val lng = e.longitude
             lat != null && lng != null &&
                 lat in -90.0..90.0 && lng in -180.0..180.0 &&
-                (kotlin.math.abs(lat) > 0.0001 || kotlin.math.abs(lng) > 0.0001)
+                (abs(lat) > 0.0001 || abs(lng) > 0.0001)
         }
     }
     val cheapest = remember(pinnedEntries) {
         pinnedEntries.minByOrNull { it.pricePerLiter }
     }
 
-    val markersJson = remember(pinnedEntries, isTh) {
-        val arr = JSONArray()
-        pinnedEntries.forEach { e ->
-            val obj = JSONObject()
-            obj.put("lat", e.latitude)
-            obj.put("lng", e.longitude)
-            obj.put("name", e.stationName.ifBlank { strings.fuelTypeLabel(e.fuelType) })
-            obj.put("date", strings.formatDate(e.timestamp))
-            obj.put("cost", strings.formatCurrency(e.totalCost))
-            val unit = if (e.fuelType.isElectric) "฿/kWh" else "฿/ล."
-            obj.put("price", String.format(Locale.US, "%.2f %s", e.pricePerLiter, unit))
-            obj.put("isEv", e.fuelType.isElectric)
-            arr.put(obj)
-        }
-        arr.toString()
-            .replace("</", "<\\/")
-            .replace("\u2028", "\\u2028")
-            .replace("\u2029", "\\u2029")
-    }
+    var selectedEntry by remember { mutableStateOf<FuelEntry?>(pinnedEntries.firstOrNull()) }
+    var isSatellite by remember { mutableStateOf(false) }
+    var mapViewRef by remember { mutableStateOf<MapView?>(null) }
 
-    val html = remember(markersJson) {
-        """
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8"/>
-          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-          <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/leaflet.css"/>
-          <script src="https://appassets.androidplatform.net/assets/leaflet.js"></script>
-          <style>
-            html, body, #map { margin:0; padding:0; width:100%; height:100%; background:#E5E7EB; font-family:-apple-system,sans-serif; }
-          </style>
-        </head>
-        <body>
-          <div id="map"></div>
-          <script>
-            var pins = $markersJson;
-            var map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 11);
-            var cartoLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-              subdomains: 'abcd',
-              maxZoom: 19,
-              attribution: '&copy; CartoDB'
-            });
-            var esriLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-              maxZoom: 19,
-              attribution: '&copy; Esri'
-            });
-            var tileErrCount = 0;
-            cartoLayer.on('tileerror', function() {
-              tileErrCount++;
-              if (tileErrCount >= 4 && !map.hasLayer(esriLayer)) {
-                esriLayer.addTo(map);
-              }
-            });
-            cartoLayer.addTo(map);
-            var bounds = [];
-            pins.forEach(function(p) {
-              var color = p.isEv ? '#007AFF' : '#10B981';
-              var marker = L.circleMarker([p.lat, p.lng], {
-                radius: 9,
-                fillColor: color,
-                color: '#FFFFFF',
-                weight: 2.5,
-                opacity: 1,
-                fillOpacity: 0.92
-              }).addTo(map);
-              var popupEl = document.createElement('div');
-              var titleEl = document.createElement('b');
-              titleEl.textContent = p.name || '';
-              popupEl.appendChild(titleEl);
-              popupEl.appendChild(document.createElement('br'));
-              popupEl.appendChild(document.createTextNode(p.date || ''));
-              popupEl.appendChild(document.createElement('br'));
-              var costEl = document.createElement('span');
-              costEl.style.color = '#007AFF';
-              costEl.style.fontWeight = '700';
-              costEl.textContent = p.cost || '';
-              popupEl.appendChild(costEl);
-              popupEl.appendChild(document.createTextNode(' (' + (p.price || '') + ')'));
-              marker.bindPopup(popupEl);
-              bounds.push([p.lat, p.lng]);
-            });
-            if (bounds.length === 1) {
-              map.setView(bounds[0], 14);
-            } else if (bounds.length > 1) {
-              map.fitBounds(bounds, { padding: [36, 36] });
-            }
-            setTimeout(function() { map.invalidateSize(true); }, 150);
-          </script>
-        </body>
-        </html>
-        """.trimIndent()
+    DisposableEffect(Unit) {
+        onDispose {
+            mapViewRef?.onPause()
+            mapViewRef?.onDetach()
+            mapViewRef = null
+        }
     }
 
     Dialog(
@@ -193,9 +120,9 @@ fun FuelHistoryMapDialog(
                             )
                             Text(
                                 text = if (isTh) {
-                                    "พบ ${pinnedEntries.size} จุดที่ปักหมุดไว้"
+                                    "พบ ${pinnedEntries.size} จุดที่ปักหมุดไว้ (OpenStreetMap)"
                                 } else {
-                                    "${pinnedEntries.size} mapped locations"
+                                    "${pinnedEntries.size} mapped locations (OpenStreetMap)"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -252,24 +179,161 @@ fun FuelHistoryMapDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(420.dp)
+                            .height(380.dp)
                             .clip(RoundedCornerShape(16.dp))
                     ) {
                         AndroidView(
                             factory = { ctx ->
-                                WebView(ctx).apply {
-                                    MapWebViewHelper.configureSecureMapWebView(
-                                        webView = this,
-                                        context = ctx,
-                                        onPageReady = { view ->
-                                            view.evaluateJavascript("if (typeof map !== 'undefined') map.invalidateSize(true);", null)
-                                        }
+                                OsmMapHelper.ensureInitialized(ctx)
+                                MapView(ctx).apply {
+                                    layoutParams = ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
                                     )
-                                    loadDataWithBaseURL(MapWebViewHelper.BASE_URL, html, "text/html", "UTF-8", null)
+                                    setTileSource(OsmMapHelper.CARTO_VOYAGER)
+                                    setMultiTouchControls(true)
+                                    setBuiltInZoomControls(false)
+                                    setOnTouchListener { v, event ->
+                                        if (event.action == MotionEvent.ACTION_DOWN ||
+                                            event.action == MotionEvent.ACTION_MOVE
+                                        ) {
+                                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                                        }
+                                        false
+                                    }
+
+                                    val fuelPinIcon = OsmMapHelper.createPinDrawable(ctx, 0xFF10B981.toInt(), 24)
+                                    val evPinIcon = OsmMapHelper.createPinDrawable(ctx, 0xFF007AFF.toInt(), 24)
+
+                                    val points = mutableListOf<GeoPoint>()
+                                    pinnedEntries.forEach { entry ->
+                                        val gp = GeoPoint(entry.latitude!!, entry.longitude!!)
+                                        points.add(gp)
+                                        val marker = Marker(this).apply {
+                                            position = gp
+                                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                            icon = if (entry.fuelType.isElectric) evPinIcon else fuelPinIcon
+                                            title = entry.stationName.ifBlank { strings.fuelTypeLabel(entry.fuelType) }
+                                            setOnMarkerClickListener { _, _ ->
+                                                selectedEntry = entry
+                                                controller.animateTo(gp)
+                                                true
+                                            }
+                                        }
+                                        overlays.add(marker)
+                                    }
+
+                                    if (points.size == 1) {
+                                        controller.setZoom(15.0)
+                                        controller.setCenter(points.first())
+                                    } else if (points.size > 1) {
+                                        controller.setZoom(11.0)
+                                        controller.setCenter(points.first())
+                                        post {
+                                            runCatching {
+                                                val box = BoundingBox.fromGeoPoints(points)
+                                                zoomToBoundingBox(box, false, 64)
+                                            }
+                                        }
+                                    }
+                                    onResume()
+                                    mapViewRef = this
+                                }
+                            },
+                            update = { mapView ->
+                                val desired = if (isSatellite) OsmMapHelper.ESRI_SATELLITE else OsmMapHelper.CARTO_VOYAGER
+                                if (mapView.tileProvider.tileSource.name() != desired.name()) {
+                                    mapView.setTileSource(desired)
                                 }
                             },
                             modifier = Modifier.fillMaxSize()
                         )
+
+                        // Street / Satellite Layer Toggle
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            shadowElevation = 3.dp,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { isSatellite = !isSatellite }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Layers,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = if (isSatellite) {
+                                        if (isTh) "แผนที่" else "Map"
+                                    } else {
+                                        if (isTh) "ดาวเทียม" else "Satellite"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    // Selected Pin Detail Card
+                    selectedEntry?.let { sel ->
+                        Spacer(Modifier.height(10.dp))
+                        val unit = if (sel.fuelType.isElectric) "฿/kWh" else "฿/ล."
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    if (sel.latitude != null && sel.longitude != null) {
+                                        openLocationInMaps(context, sel.latitude, sel.longitude, sel.stationName)
+                                    }
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = sel.stationName.ifBlank { strings.fuelTypeLabel(sel.fuelType) },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "${strings.formatDate(sel.timestamp)} • ${String.format(Locale.US, "%.2f %s", sel.pricePerLiter, unit)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = strings.formatCurrency(sel.totalCost),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = if (isTh) "นำทาง ↗" else "Maps ↗",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

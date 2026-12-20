@@ -10,10 +10,8 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.view.MotionEvent
+import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -37,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
@@ -54,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +81,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -126,13 +131,9 @@ fun openLocationInMaps(
 }
 
 /**
- * Interactive Map Location Picker powered by OpenStreetMap + Leaflet (no API key required):
- * - Tap or drag pin anywhere on map
- * - Search places / gas stations via OpenStreetMap Nominatim (Thailand biased)
- * - Grab current GPS location via Android LocationManager
- * - Discover nearby gas stations within 3 km via Overpass API
+ * Interactive Native osmdroid OpenStreetMap + GPS location picker dialog (zero WebView).
+ * Supports tap-to-drop-pin, Google FusedLocationProvider GPS, Nominatim search, and nearby Thai gas stations.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LocationPickerDialog(
     initialName: String = "",
@@ -142,9 +143,9 @@ fun LocationPickerDialog(
     onConfirm: (PickedLocation) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val strings = LocalStrings.current
     val isTh = strings.language == AppLanguage.TH
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     // Default to Bangkok center if no previous coordinate
@@ -153,31 +154,24 @@ fun LocationPickerDialog(
     var placeName by remember { mutableStateOf(initialName) }
     var searchQuery by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
+    var nearbyPins by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
+    var isSatellite by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    var mainMarkerRef by remember { mutableStateOf<Marker?>(null) }
 
-    fun moveMapTo(lat: Double, lng: Double, zoom: Int = 16) {
+    fun moveMapTo(lat: Double, lng: Double, zoom: Double = 16.0) {
         selectedLat = lat
         selectedLng = lng
-        val js = String.format(Locale.US, "if (window.setPin) window.setPin(%.7f, %.7f, %d);", lat, lng, zoom)
-        webViewRef?.evaluateJavascript(js, null)
-    }
-
-    fun showNearbyPinsOnMap(stations: List<PlaceSearchResult>) {
-        val jsonArr = JSONArray()
-        stations.forEach { st ->
-            jsonArr.put(
-                JSONObject().apply {
-                    put("name", st.name)
-                    put("lat", st.lat)
-                    put("lng", st.lng)
-                }
-            )
+        val gp = GeoPoint(lat, lng)
+        mainMarkerRef?.position = gp
+        mapViewRef?.let { mv ->
+            mv.controller.setZoom(zoom)
+            mv.controller.animateTo(gp)
+            mv.invalidate()
         }
-        val escaped = JSONObject.quote(jsonArr.toString())
-        webViewRef?.evaluateJavascript("if (window.setNearbyPins) window.setNearbyPins(JSON.parse($escaped));", null)
     }
 
     fun triggerSearch() {
@@ -205,7 +199,7 @@ fun LocationPickerDialog(
                 fetchNearbyGasStations(lat, lng)
             }
             searchResults = stations
-            showNearbyPinsOnMap(stations)
+            nearbyPins = stations
             statusMessage = if (stations.isEmpty()) {
                 if (isTh) "ไม่พบปั๊มน้ำมันในระยะ 3 กม. ลองแตะปักหมุดบนแผนที่" else "No gas stations within 3 km. Tap the map to drop a pin."
             } else {
@@ -231,7 +225,7 @@ fun LocationPickerDialog(
             }
             val loc = getBestCurrentLocation(context)
             if (loc != null) {
-                moveMapTo(loc.latitude, loc.longitude, 16)
+                moveMapTo(loc.latitude, loc.longitude, 16.5)
                 val resolvedName = withContext(Dispatchers.IO) {
                     reverseGeocodePlace(loc.latitude, loc.longitude)
                 }
@@ -278,7 +272,7 @@ fun LocationPickerDialog(
     }
 
     // Auto-center on current GPS location when opening map without an existing pin
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         if (initialLatitude == null && initialLongitude == null) {
             val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -290,8 +284,10 @@ fun LocationPickerDialog(
 
     DisposableEffect(Unit) {
         onDispose {
-            webViewRef?.destroy()
-            webViewRef = null
+            mapViewRef?.onPause()
+            mapViewRef?.onDetach()
+            mapViewRef = null
+            mainMarkerRef = null
         }
     }
 
@@ -302,7 +298,7 @@ fun LocationPickerDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(14.dp),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
@@ -324,19 +320,26 @@ fun LocationPickerDialog(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (isFuelStationMode) {
-                                if (isTh) "เลือกปั๊มน้ำมัน / ตำแหน่ง" else "Pick Gas Station / Location"
-                            } else {
-                                if (isTh) "เลือกสถานที่บนแผนที่" else "Pick Location on Map"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = if (isFuelStationMode) {
+                                    if (isTh) "เลือกตำแหน่งปั๊มน้ำมัน" else "Select Gas Station Location"
+                                } else {
+                                    if (isTh) "ปักหมุดสถานที่บนแผนที่" else "Pin Place on Map"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isTh) "แตะบนแผนที่เพื่อปักหมุด หรือกดใช้ GPS" else "Tap the map to drop a pin or use GPS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Filled.Close, contentDescription = strings.cancel)
+                        Icon(Icons.Filled.Close, contentDescription = null)
                     }
                 }
 
@@ -346,7 +349,7 @@ fun LocationPickerDialog(
                     onValueChange = { searchQuery = it },
                     placeholder = {
                         Text(
-                            if (isFuelStationMode) {
+                            text = if (isFuelStationMode) {
                                 if (isTh) "ค้นหาปั๊ม เช่น PTT รัชดา, บางจาก..." else "Search station e.g. PTT, Shell..."
                             } else {
                                 if (isTh) "ค้นหาสถานที่ เช่น ศูนย์บริการ, ห้าง..." else "Search place or shop..."
@@ -418,8 +421,8 @@ fun LocationPickerDialog(
                 if (searchResults.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 150.dp)
@@ -431,28 +434,24 @@ fun LocationPickerDialog(
                                         .fillMaxWidth()
                                         .clickable {
                                             placeName = item.name
-                                            moveMapTo(item.lat, item.lng, 17)
+                                            moveMapTo(item.lat, item.lng, 17.0)
                                             searchResults = emptyList()
                                             statusMessage = null
                                         }
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (isFuelStationMode) {
-                                        FuelStationBadge(stationName = item.name, size = 30.dp)
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Filled.LocationOn,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
+                                    Icon(
+                                        imageVector = Icons.Filled.LocationOn,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = item.name,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -468,84 +467,154 @@ fun LocationPickerDialog(
                                         }
                                     }
                                     item.distanceMeters?.let { dist ->
-                                        val distLabel = if (dist < 1000) {
-                                            "${dist.toInt()} ม."
-                                        } else {
+                                        Spacer(Modifier.width(6.dp))
+                                        val distLabel = if (dist >= 1000) {
                                             String.format(Locale.US, "%.1f กม.", dist / 1000.0)
+                                        } else {
+                                            "${dist.toInt()} ม."
                                         }
                                         Text(
                                             text = distLabel,
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             }
                         }
                     }
                 }
 
-                // Interactive Leaflet Map WebView (bundled local Leaflet + CartoDB Voyager / ESRI fallback)
+                // Native osmdroid OpenStreetMap MapView
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(265.dp)
+                        .height(270.dp)
                         .clip(RoundedCornerShape(16.dp))
                 ) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
-                            WebView(ctx).apply {
-                                MapWebViewHelper.configureSecureMapWebView(
-                                    webView = this,
-                                    context = ctx,
-                                    onPageReady = { view ->
-                                        val syncJs = String.format(
-                                            Locale.US,
-                                            "if (window.setPin) window.setPin(%.7f, %.7f, 16); if (window.refreshMapSize) window.refreshMapSize();",
-                                            selectedLat,
-                                            selectedLng
-                                        )
-                                        view.evaluateJavascript(syncJs, null)
-                                    }
+                            OsmMapHelper.ensureInitialized(ctx)
+                            MapView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
                                 )
-                                addJavascriptInterface(
-                                    MapJsBridge(
-                                        onTap = { lat, lng ->
+                                setTileSource(OsmMapHelper.CARTO_VOYAGER)
+                                setMultiTouchControls(true)
+                                setBuiltInZoomControls(false)
+                                setOnTouchListener { v, event ->
+                                    if (event.action == MotionEvent.ACTION_DOWN ||
+                                        event.action == MotionEvent.ACTION_MOVE
+                                    ) {
+                                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                                    }
+                                    false
+                                }
+
+                                val initialPoint = GeoPoint(selectedLat, selectedLng)
+                                controller.setZoom(15.5)
+                                controller.setCenter(initialPoint)
+
+                                val redPin = OsmMapHelper.createPinDrawable(ctx, 0xFFDC2626.toInt(), 28)
+                                val pinMarker = Marker(this).apply {
+                                    position = initialPoint
+                                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                    icon = redPin
+                                    setInfoWindow(null)
+                                }
+
+                                val tapOverlay = MapEventsOverlay(object : MapEventsReceiver {
+                                    override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
+                                        if (p != null) {
+                                            selectedLat = p.latitude
+                                            selectedLng = p.longitude
+                                            pinMarker.position = p
+                                            invalidate()
                                             scope.launch(Dispatchers.Main) {
-                                                selectedLat = lat
-                                                selectedLng = lng
                                                 val resolved = withContext(Dispatchers.IO) {
-                                                    reverseGeocodePlace(lat, lng)
+                                                    reverseGeocodePlace(p.latitude, p.longitude)
                                                 }
                                                 if (!resolved.isNullOrBlank()) {
                                                     placeName = resolved
                                                 }
                                             }
-                                        },
-                                        onStation = { name, lat, lng ->
-                                            scope.launch(Dispatchers.Main) {
-                                                placeName = name
-                                                selectedLat = lat
-                                                selectedLng = lng
-                                            }
                                         }
-                                    ),
-                                    "AndroidBridge"
-                                )
-                                loadDataWithBaseURL(
-                                    MapWebViewHelper.BASE_URL,
-                                    buildLeafletMapHtml(selectedLat, selectedLng),
-                                    "text/html",
-                                    "UTF-8",
-                                    null
-                                )
-                                webViewRef = this
+                                        return true
+                                    }
+
+                                    override fun longPressHelper(p: GeoPoint?): Boolean = false
+                                })
+
+                                overlays.add(tapOverlay)
+                                overlays.add(pinMarker)
+                                mainMarkerRef = pinMarker
+                                mapViewRef = this
+                                onResume()
                             }
+                        },
+                        update = { mapView ->
+                            val desired = if (isSatellite) OsmMapHelper.ESRI_SATELLITE else OsmMapHelper.CARTO_VOYAGER
+                            if (mapView.tileProvider.tileSource.name() != desired.name()) {
+                                mapView.setTileSource(desired)
+                            }
+                            // Sync nearby station markers cleanly
+                            mapView.overlays.removeAll { it is Marker && it !== mainMarkerRef }
+                            val tealPin = OsmMapHelper.createPinDrawable(context, 0xFF0D9488.toInt(), 22)
+                            nearbyPins.forEach { st ->
+                                val stMarker = Marker(mapView).apply {
+                                    position = GeoPoint(st.lat, st.lng)
+                                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                    icon = tealPin
+                                    title = st.name
+                                    setOnMarkerClickListener { _, _ ->
+                                        placeName = st.name
+                                        moveMapTo(st.lat, st.lng, 17.0)
+                                        true
+                                    }
+                                }
+                                mapView.overlays.add(stMarker)
+                            }
+                            mapView.invalidate()
                         }
                     )
+
+                    // Street / Satellite Layer Toggle
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { isSatellite = !isSatellite }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Layers,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (isSatellite) {
+                                    if (isTh) "แผนที่" else "Map"
+                                } else {
+                                    if (isTh) "ดาวเทียม" else "Satellite"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
 
                 statusMessage?.let { msg ->
@@ -565,7 +634,7 @@ fun LocationPickerDialog(
                             if (isFuelStationMode) {
                                 if (isTh) "ชื่อปั๊มน้ำมัน / สาขา" else "Gas Station Name"
                             } else {
-                                if (isTh) "ชื่อสถานที่ / ร้านค้า" else "Location / Place Name"
+                                if (isTh) "ชื่อสถานที่ / ร้านค้า" else "Place / Vendor Name"
                             }
                         )
                     },
@@ -604,148 +673,6 @@ fun LocationPickerDialog(
         }
     }
 }
-
-private class MapJsBridge(
-    private val onTap: (Double, Double) -> Unit,
-    private val onStation: (String, Double, Double) -> Unit
-) {
-    @JavascriptInterface
-    fun onMapTap(lat: Double, lng: Double) {
-        onTap(lat, lng)
-    }
-
-    @JavascriptInterface
-    fun onStationSelect(name: String, lat: Double, lng: Double) {
-        onStation(name, lat, lng)
-    }
-}
-
-private fun buildLeafletMapHtml(initialLat: Double, initialLng: Double): String = """
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://appassets.androidplatform.net/assets/leaflet.css" />
-  <script src="https://appassets.androidplatform.net/assets/leaflet.js"></script>
-  <style>
-    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #e5e7eb; }
-    .leaflet-control-attribution { font-size: 9px !important; opacity: 0.75; }
-    .custom-pin { background: transparent; border: none; }
-    .layer-toggle {
-      position: absolute; top: 10px; right: 10px; z-index: 1000;
-      background: rgba(255,255,255,0.94); color: #0f172a;
-      border: 1px solid rgba(15,23,42,0.18); border-radius: 10px;
-      padding: 6px 10px; font-family: sans-serif; font-size: 12px; font-weight: 700;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.18);
-    }
-  </style>
-</head>
-<body>
-  <div id="map"></div>
-  <button id="layerBtn" class="layer-toggle" onclick="toggleLayer()">ดาวเทียม</button>
-  <script>
-    var map = L.map('map', { zoomControl: true, attributionControl: true }).setView([$initialLat, $initialLng], 15);
-
-    var streetLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap &copy; CARTO'
-    });
-
-    var esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: '&copy; Esri'
-    });
-
-    var satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: '&copy; Esri'
-    });
-
-    var switchedFallback = false;
-    streetLayer.on('tileerror', function() {
-      if (!switchedFallback) {
-        switchedFallback = true;
-        map.removeLayer(streetLayer);
-        esriStreet.addTo(map);
-      }
-    });
-
-    streetLayer.addTo(map);
-    var isSat = false;
-    function toggleLayer() {
-      var btn = document.getElementById('layerBtn');
-      if (!isSat) {
-        map.removeLayer(streetLayer);
-        map.removeLayer(esriStreet);
-        satLayer.addTo(map);
-        btn.textContent = 'แผนที่';
-        isSat = true;
-      } else {
-        map.removeLayer(satLayer);
-        (switchedFallback ? esriStreet : streetLayer).addTo(map);
-        btn.textContent = 'ดาวเทียม';
-        isSat = false;
-      }
-    }
-
-    var pinIcon = L.divIcon({
-      className: 'custom-pin',
-      html: '<svg width="34" height="44" viewBox="0 0 34 44" xmlns="http://www.w3.org/2000/svg"><path d="M17 0C7.6 0 0 7.6 0 17c0 12.2 17 27 17 27s17-14.8 17-27C34 7.6 26.4 0 17 0z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="17" cy="17" r="6" fill="#FFFFFF"/></svg>',
-      iconSize: [34, 44],
-      iconAnchor: [17, 44]
-    });
-
-    var mainMarker = L.marker([$initialLat, $initialLng], { draggable: true, icon: pinIcon }).addTo(map);
-    var nearbyLayer = L.layerGroup().addTo(map);
-
-    mainMarker.on('dragend', function(e) {
-      var pos = e.target.getLatLng();
-      if (window.AndroidBridge) window.AndroidBridge.onMapTap(pos.lat, pos.lng);
-    });
-
-    map.on('click', function(e) {
-      mainMarker.setLatLng(e.latlng);
-      if (window.AndroidBridge) window.AndroidBridge.onMapTap(e.latlng.lat, e.latlng.lng);
-    });
-
-    window.setPin = function(lat, lng, zoom) {
-      mainMarker.setLatLng([lat, lng]);
-      map.setView([lat, lng], zoom || 16, { animate: true });
-    };
-
-    window.refreshMapSize = function() {
-      setTimeout(function() { map.invalidateSize(true); }, 120);
-    };
-
-    window.setNearbyPins = function(list) {
-      nearbyLayer.clearLayers();
-      if (!Array.isArray(list)) return;
-      list.forEach(function(item) {
-        var circle = L.circleMarker([item.lat, item.lng], {
-          radius: 9,
-          fillColor: '#0D9488',
-          color: '#ffffff',
-          weight: 2.5,
-          opacity: 1,
-          fillOpacity: 0.95
-        }).addTo(nearbyLayer);
-        var tipEl = document.createElement('span');
-        tipEl.textContent = item.name || '';
-        circle.bindTooltip(tipEl, { direction: 'top' });
-        circle.on('click', function() {
-          mainMarker.setLatLng([item.lat, item.lng]);
-          if (window.AndroidBridge) window.AndroidBridge.onStationSelect(item.name, item.lat, item.lng);
-        });
-      });
-    };
-
-    window.refreshMapSize();
-  </script>
-</body>
-</html>
-""".trimIndent()
 
 @SuppressLint("MissingPermission")
 private suspend fun getBestCurrentLocation(context: Context): Location? {
