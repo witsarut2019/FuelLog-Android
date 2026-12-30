@@ -103,6 +103,7 @@ fun DashboardScreen(
     onOpenThaiHub: () -> Unit = {},
     onOpenEcoWrapped: () -> Unit = {},
     onOpenTripSplitPromptPay: () -> Unit = {},
+    onOpenToolsHub: () -> Unit = {},
     onOpenTripCalculator: () -> Unit = {},
     onOpenGlovebox: () -> Unit = {},
     onOpenFuelHistoryMap: () -> Unit = {},
@@ -313,22 +314,14 @@ fun DashboardScreen(
             )
         }
 
-        // 3b. iOS Inset Grouped Quick Tools Strip (Trip Split, Glovebox, History Map, Vehicle Compare)
+        // 3b. Clean iOS Liquid Glass Quick Strip (3 primary tools + All Tools Control Center)
         item {
             val isTh = strings.language == AppLanguage.TH
             val tools = listOf(
-                Triple(if (isTh) "💸 หารทริป QR" else "💸 Split QR", onOpenTripSplitPromptPay, Color(0xFF113566)),
-                Triple(if (isTh) "🏆 Eco & Wrapped" else "🏆 Wrapped", onOpenEcoWrapped, Color(0xFF10B981)),
+                Triple(if (isTh) "🚗 Car Mode" else "🚗 Car Mode", onOpenCarMode, Color(0xFF007AFF)),
                 Triple(if (isTh) "🧠 AI รถ" else "🧠 Car AI", onOpenAskCarAi, Color(0xFF8B5CF6)),
-                Triple(if (isTh) "🇹🇭 Easy Pass & คู่มือ" else "🇹🇭 Thai Hub", onOpenThaiHub, Color(0xFF0F766E)),
-                Triple(if (isTh) "⚡ ชาร์จ EV" else "⚡ EV Map", onOpenEvChargerMap, Color(0xFF007AFF)),
-                Triple(if (isTh) "🧾 เบิกค่าเดินทาง" else "🧾 Claim/Tax", onOpenExpenseClaim, Color(0xFF059669)),
-                Triple(if (isTh) "🚗 Car Mode" else "🚗 Car Mode", onOpenCarMode, Color(0xFF2563EB)),
-                Triple(if (isTh) "🔧 OBD-II" else "🔧 OBD-II", onOpenObd2Scanner, Color(0xFFFF9500)),
-                Triple(if (isTh) "🧮 ค่าทริป" else "🧮 Trip", onOpenTripCalculator, Color(0xFF0EA5E9)),
-                Triple(if (isTh) "🗂️ เอกสารรถ" else "🗂️ Glovebox", onOpenGlovebox, Color(0xFF5856D6)),
-                Triple(if (isTh) "🗺️ แผนที่ปั๊ม" else "🗺️ Fuel Map", onOpenFuelHistoryMap, Color(0xFF34C759)),
-                Triple(if (isTh) "⚖️ เทียบรถ" else "⚖️ Compare", onOpenVehicleCompare, Color(0xFFAF52DE))
+                Triple(if (isTh) "💸 หารทริป QR" else "💸 Split QR", onOpenTripSplitPromptPay, Color(0xFF113566)),
+                Triple(if (isTh) "✨ ทั้งหมด" else "✨ All Tools", onOpenToolsHub, Color(0xFF0F766E))
             )
             androidx.compose.foundation.lazy.LazyRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -336,12 +329,10 @@ fun DashboardScreen(
             ) {
                 items(tools.size) { idx ->
                     val (label, action, tint) = tools[idx]
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(onClick = action),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface
+                    com.fuellog.app.ui.components.IosGlassPill(
+                        shape = RoundedCornerShape(18.dp),
+                        accentTint = tint,
+                        onClick = action
                     ) {
                         Text(
                             text = label,
@@ -365,17 +356,15 @@ fun DashboardScreen(
             )
         }
 
-        // 4. iOS Mini Kanban Reminders Banner (tap to jump straight to Kanban Board)
+        // 4. iOS Liquid Glass Mini Kanban Reminders Banner
         if (urgentReminderCount > 0) {
             item {
                 val isTh = strings.language == AppLanguage.TH
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenRemindersTab),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface
+                com.fuellog.app.ui.components.IosGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    shadowElevation = 4.dp,
+                    onClick = onOpenRemindersTab
                 ) {
                     Row(
                         modifier = Modifier
