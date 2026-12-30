@@ -7,19 +7,19 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// iOS Human Interface Minimalist Palette (Apple System Grouped Light & OLED Dark)
-val MinimalTealPrimary = Color(0xFF007AFF)      // iOS System Blue
+// Enterprise iOS Liquid Glass Palette (Executive Cobalt, Alabaster Light & Obsidian Carbon Dark)
+val MinimalTealPrimary = Color(0xFF0F4C81)      // Executive Classic Cobalt
 val MinimalOnPrimary = Color(0xFFFFFFFF)
-val MinimalTealContainer = Color(0xFFE5F1FF)
-val MinimalOnTealContainer = Color(0xFF003B7A)
+val MinimalTealContainer = Color(0xFFE6EEF6)
+val MinimalOnTealContainer = Color(0xFF0B2F52)
 
-val MinimalAmberSecondary = Color(0xFFFF9500)   // iOS System Orange
+val MinimalAmberSecondary = Color(0xFFB45309)   // Restrained Semantic Amber
 val MinimalOnSecondary = Color(0xFFFFFFFF)
-val MinimalAmberContainer = Color(0xFFFFF3E0)
-val MinimalOnAmberContainer = Color(0xFF5C3200)
+val MinimalAmberContainer = Color(0xFFFEF3C7)
+val MinimalOnAmberContainer = Color(0xFF78350F)
 
-val MinimalSlateTertiary = Color(0xFF34C759)    // iOS System Green
-val MinimalSlateContainer = Color(0xFFE5F9EC)
+val MinimalSlateTertiary = Color(0xFF047857)    // Semantic Executive Emerald
+val MinimalSlateContainer = Color(0xFFD1FAE5)
 
 private val LightColorScheme = lightColorScheme(
     primary = MinimalTealPrimary,
@@ -32,38 +32,38 @@ private val LightColorScheme = lightColorScheme(
     onSecondaryContainer = MinimalOnAmberContainer,
     tertiary = MinimalSlateTertiary,
     tertiaryContainer = MinimalSlateContainer,
-    background = Color(0xFFEEF4FC),        // iOS Liquid Glass airy pearl-sky canvas
-    surface = Color(0xCCFFFFFF),           // Frosted translucent white glass surface
-    surfaceVariant = Color(0x99DCE7F7),    // Frosted glass segmented track / chip
-    outlineVariant = Color(0xB3FFFFFF),    // Luminous white glass hairline rim
-    onBackground = Color(0xFF0F172A),
-    onSurface = Color(0xFF0F172A),
-    onSurfaceVariant = Color(0xFF64748B),
-    error = Color(0xFFFF3B30),
-    errorContainer = Color(0xFFFFE5E5),
+    background = Color(0xFFF4F6FA),        // Architectural Cool Alabaster
+    surface = Color(0xE8FFFFFF),           // Crisp Frosted White Glass
+    surfaceVariant = Color(0xFFE8EEF5),    // Neutral Slate Segmented Track
+    outlineVariant = Color(0xFFD5DDE8),    // Crisp Hairline Slate Divider
+    onBackground = Color(0xFF0B1220),      // Deep Charcoal Ink
+    onSurface = Color(0xFF0B1220),
+    onSurfaceVariant = Color(0xFF5B6779),  // Executive Muted Slate
+    error = Color(0xFFDC2626),
+    errorContainer = Color(0xFFFEE2E2),
     onErrorContainer = Color(0xFF991B1B)
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF0A84FF),           // iOS Dark System Blue
+    primary = Color(0xFF3B82F6),           // Precision Sapphire Blue
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF0A2E5C),
-    onPrimaryContainer = Color(0xFFD0E7FF),
-    secondary = Color(0xFFFF9F0A),         // iOS Dark System Orange
+    primaryContainer = Color(0xFF132743),
+    onPrimaryContainer = Color(0xFFDBEAFE),
+    secondary = Color(0xFFF59E0B),         // Semantic Dark Amber
     onSecondary = Color(0xFF2B1800),
-    secondaryContainer = Color(0xFF4D2E00),
-    onSecondaryContainer = Color(0xFFFFE5B8),
-    tertiary = Color(0xFF30D158),          // iOS Dark System Green
-    background = Color(0xFF060B17),        // Deep obsidian midnight glass canvas
-    surface = Color(0xA8182236),           // Frosted dark sapphire glass surface
-    surfaceVariant = Color(0x8A24314A),    // Frosted dark glass track
-    outlineVariant = Color(0x38FFFFFF),    // Specular dark glass rim
-    onBackground = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFF422A06),
+    onSecondaryContainer = Color(0xFFFEF3C7),
+    tertiary = Color(0xFF10B981),          // Semantic Dark Emerald
+    background = Color(0xFF080C14),        // Executive Carbon Obsidian
+    surface = Color(0xD9121A29),           // Frosted Titanium Slate Glass
+    surfaceVariant = Color(0xFF1A2334),    // Brushed Dark Slate Track
+    outlineVariant = Color(0xFF283449),    // Metallic Hairline Divider
+    onBackground = Color(0xFFF8FAFC),
     onSurface = Color(0xFFF8FAFC),
     onSurfaceVariant = Color(0xFF94A3B8),
-    error = Color(0xFFFF453A),
-    errorContainer = Color(0xFF4D1412),
-    onErrorContainer = Color(0xFFFFD0CE)
+    error = Color(0xFFEF4444),
+    errorContainer = Color(0xFF451212),
+    onErrorContainer = Color(0xFFFECACA)
 )
 
 @Composable

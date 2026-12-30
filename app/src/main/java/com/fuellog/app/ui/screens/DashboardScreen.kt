@@ -20,11 +20,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -172,19 +179,23 @@ fun DashboardScreen(
                 // Subtle Play / Pause driving toggle pill at bottom-right
                 Surface(
                     shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.42f),
+                    color = Color.Black.copy(alpha = 0.45f),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 12.dp, bottom = 44.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
                         .clickable { isCarDrivingState.value = !isCarDrivingState.value }
                 ) {
-                    Text(
-                        text = if (isCarDrivingState.value) "⏸" else "▶",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isCarDrivingState.value) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
 
                 Column(
@@ -240,16 +251,19 @@ fun DashboardScreen(
                         )
                     }
 
-                    // Middle: Minimal Hero Metric (Total Spend + Body Style)
+                    // Middle: Executive Hero Metric (Tabular Total Spend + Body Style)
                     Column {
                         Text(
                             text = strings.totalSpend,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.68f)
+                            color = Color.White.copy(alpha = 0.72f)
                         )
                         Text(
                             text = strings.formatCurrency(summary.grandTotalCost),
-                            style = MaterialTheme.typography.displaySmall,
+                            style = MaterialTheme.typography.displaySmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         Spacer(Modifier.height(2.dp))
@@ -268,7 +282,9 @@ fun DashboardScreen(
                     ) {
                         Text(
                             text = strings.formatOdometer(summary.latestOdometerKm),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = Color.White.copy(alpha = 0.9f),
                             fontWeight = FontWeight.SemiBold
                         )
@@ -277,13 +293,15 @@ fun DashboardScreen(
                                 if (strings.language == AppLanguage.TH) "กม./kWh" else "km/kWh"
                             } else strings.unitKmPerLiter
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 color = Color.White.copy(alpha = 0.14f)
                             ) {
                                 Text(
                                     text = "${strings.formatDecimal(avg, 1)} $heroUnit",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF5EEAD4),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = Color(0xFF6EE7B7),
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
@@ -314,34 +332,57 @@ fun DashboardScreen(
             )
         }
 
-        // 3b. Clean iOS Liquid Glass Quick Strip (3 primary tools + All Tools Control Center)
+        // 3b. Symmetrical 4-Column Enterprise Glass Command Bar (zero emojis, crisp vector icons)
         item {
             val isTh = strings.language == AppLanguage.TH
-            val tools = listOf(
-                Triple(if (isTh) "🚗 Car Mode" else "🚗 Car Mode", onOpenCarMode, Color(0xFF007AFF)),
-                Triple(if (isTh) "🧠 AI รถ" else "🧠 Car AI", onOpenAskCarAi, Color(0xFF8B5CF6)),
-                Triple(if (isTh) "💸 หารทริป QR" else "💸 Split QR", onOpenTripSplitPromptPay, Color(0xFF113566)),
-                Triple(if (isTh) "✨ ทั้งหมด" else "✨ All Tools", onOpenToolsHub, Color(0xFF0F766E))
+            val primaryTint = MaterialTheme.colorScheme.primary
+            val commandItems = listOf(
+                Triple(Icons.Filled.DirectionsCar, if (isTh) "Car Mode" else "Car Mode", onOpenCarMode),
+                Triple(Icons.Filled.AutoAwesome, if (isTh) "AI รถ" else "Car AI", onOpenAskCarAi),
+                Triple(Icons.Filled.QrCode2, if (isTh) "หารทริป" else "Split QR", onOpenTripSplitPromptPay),
+                Triple(Icons.Filled.GridView, if (isTh) "เครื่องมือ" else "Tools", onOpenToolsHub)
             )
-            androidx.compose.foundation.lazy.LazyRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(tools.size) { idx ->
-                    val (label, action, tint) = tools[idx]
-                    com.fuellog.app.ui.components.IosGlassPill(
-                        shape = RoundedCornerShape(18.dp),
-                        accentTint = tint,
-                        onClick = action
+                commandItems.forEach { (icon, label, action) ->
+                    com.fuellog.app.ui.components.IosGlassCard(
+                        shape = RoundedCornerShape(16.dp),
+                        shadowElevation = 2.dp,
+                        onClick = action,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = tint,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 11.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(primaryTint.copy(alpha = 0.10f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = primaryTint,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -362,8 +403,8 @@ fun DashboardScreen(
                 val isTh = strings.language == AppLanguage.TH
                 com.fuellog.app.ui.components.IosGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    shadowElevation = 4.dp,
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 2.dp,
                     onClick = onOpenRemindersTab
                 ) {
                     Row(
@@ -381,13 +422,13 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(RoundedCornerShape(9.dp))
-                                    .background(Color(0xFFFF3B30).copy(alpha = 0.14f)),
+                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.NotificationsActive,
                                     contentDescription = null,
-                                    tint = Color(0xFFFF3B30),
+                                    tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -400,7 +441,7 @@ fun DashboardScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (isTh) "แตะเพื่อเปิดบอร์ด Kanban เช็กระยะ" else "Tap to open Maintenance Kanban",
+                                    text = if (isTh) "แตะเพื่อเปิดบอร์ดเช็กระยะ" else "Tap to open Maintenance Board",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -408,7 +449,7 @@ fun DashboardScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = Color(0xFFFF3B30)
+                            color = MaterialTheme.colorScheme.error
                         ) {
                             Text(
                                 text = "$urgentReminderCount",
@@ -423,7 +464,7 @@ fun DashboardScreen(
             }
         }
 
-        // 5. Tidy 2x2 Minimal Metrics Grid
+        // 5. Executive 2x2 KPI Metrics Grid
         item {
             val isEvVehicle = activeVehicle.fuelType.isElectric
             val effUnit = if (isEvVehicle) {
@@ -433,6 +474,8 @@ fun DashboardScreen(
                 if (strings.language == AppLanguage.TH) "kWh/100 กม." else "kWh/100km"
             } else strings.unitLPer100Km
             val volUnit = if (isEvVehicle) "kWh" else strings.unitLiter
+            val kpiPrimary = MaterialTheme.colorScheme.primary
+            val kpiSlate = MaterialTheme.colorScheme.onSurfaceVariant
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -449,7 +492,7 @@ fun DashboardScreen(
                         title = strings.avgConsumption,
                         value = avgKmLText,
                         subtitle = avgL100Text,
-                        accentColor = MaterialTheme.colorScheme.primary,
+                        accentColor = kpiPrimary,
                         icon = Icons.Filled.LocalGasStation,
                         modifier = Modifier.weight(1f)
                     )
@@ -464,7 +507,7 @@ fun DashboardScreen(
                         title = strings.fuelCostPerKm,
                         value = fuelCostKmText,
                         subtitle = totalCostKmText,
-                        accentColor = MaterialTheme.colorScheme.secondary,
+                        accentColor = kpiPrimary,
                         icon = Icons.Filled.Payments,
                         modifier = Modifier.weight(1f)
                     )
@@ -478,7 +521,7 @@ fun DashboardScreen(
                         title = strings.totalDistance,
                         value = strings.formatOdometer(summary.totalDistanceKm),
                         subtitle = "${strings.formatDecimal(summary.totalLiters, 1)} $volUnit (${summary.fuelFillCount})",
-                        accentColor = Color(0xFF0284C7),
+                        accentColor = kpiSlate,
                         icon = Icons.Filled.Route,
                         modifier = Modifier.weight(1f)
                     )
@@ -496,7 +539,7 @@ fun DashboardScreen(
                         } else strings.avgFuelPrice,
                         value = avgPriceText,
                         subtitle = bestWorstText?.let { "${strings.bestWorstConsumption}: $it" },
-                        accentColor = Color(0xFF6366F1),
+                        accentColor = kpiSlate,
                         icon = Icons.Filled.LocalOffer,
                         modifier = Modifier.weight(1f)
                     )
@@ -508,7 +551,6 @@ fun DashboardScreen(
         if (activeVehicle.fuelType.isElectric && summary.totalDistanceKm > 0.0) {
             item {
                 val isTh = strings.language == AppLanguage.TH
-                // Benchmark: typical Thai ICE car 14 km/L @ ฿36/L (≈ ฿2.57/km)
                 val benchmarkGasKmPerL = 14.0
                 val benchmarkGasPrice = 36.0
                 val equivalentGasCost = (summary.totalDistanceKm / benchmarkGasKmPerL) * benchmarkGasPrice
@@ -517,14 +559,10 @@ fun DashboardScreen(
                 val gasCostPerKm = benchmarkGasPrice / benchmarkGasKmPerL
                 val savedPercent = if (equivalentGasCost > 0.0) ((savedBaht / equivalentGasCost) * 100.0).toInt() else 0
 
-                Card(
+                com.fuellog.app.ui.components.IosGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color(0xFF10B981).copy(alpha = 0.12f)
-                    ),
-                    border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 2.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -537,15 +575,24 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (isTh) "⚡ ประหยัดกว่ารถน้ำมัน" else "⚡ EV vs Gas Savings",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF047857)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.Bolt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (isTh) "ประหยัดกว่ารถน้ำมัน" else "EV vs Gas Savings",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = Color(0xFF10B981)
+                                color = MaterialTheme.colorScheme.tertiary
                             ) {
                                 Text(
                                     text = if (isTh) "ประหยัด $savedPercent%" else "Save $savedPercent%",
@@ -599,12 +646,10 @@ fun DashboardScreen(
         // 9. Expense Breakdown by Category
         if (summary.expenseByCategory.isNotEmpty()) {
             item {
-                Card(
+                com.fuellog.app.ui.components.IosGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 2.dp
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
@@ -667,14 +712,12 @@ fun DashboardScreen(
             }
         }
 
-        // 10. Minimal Recent Activity
+        // 10. Executive Recent Activity
         item {
-            Card(
+            com.fuellog.app.ui.components.IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(

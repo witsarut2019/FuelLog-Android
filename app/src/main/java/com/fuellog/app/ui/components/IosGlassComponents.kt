@@ -35,15 +35,15 @@ fun iosGlassFillBrush(isDark: Boolean = isGlassDarkTheme()): Brush {
     return if (isDark) {
         Brush.linearGradient(
             colors = listOf(
-                Color(0xFF23304A).copy(alpha = 0.68f),
-                Color(0xFF141C2E).copy(alpha = 0.56f)
+                Color(0xFF172133).copy(alpha = 0.86f),
+                Color(0xFF0F1726).copy(alpha = 0.78f)
             )
         )
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.82f),
-                Color(0xFFF4F8FF).copy(alpha = 0.62f)
+                Color.White.copy(alpha = 0.92f),
+                Color(0xFFF8FAFC).copy(alpha = 0.82f)
             )
         )
     }
@@ -54,17 +54,17 @@ fun iosGlassRimBrush(isDark: Boolean = isGlassDarkTheme()): Brush {
     return if (isDark) {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.30f),
-                Color.White.copy(alpha = 0.08f),
-                Color(0xFF60A5FA).copy(alpha = 0.18f)
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.06f),
+                Color(0xFF94A3B8).copy(alpha = 0.10f)
             )
         )
     } else {
         Brush.linearGradient(
             colors = listOf(
                 Color.White.copy(alpha = 0.95f),
-                Color.White.copy(alpha = 0.45f),
-                Color(0xFF93C5FD).copy(alpha = 0.35f)
+                Color(0xFFCBD5E1).copy(alpha = 0.65f),
+                Color(0xFFE2E8F0).copy(alpha = 0.75f)
             )
         )
     }
@@ -73,14 +73,14 @@ fun iosGlassRimBrush(isDark: Boolean = isGlassDarkTheme()): Brush {
 @Composable
 fun iosGlassBorderStroke(isDark: Boolean = isGlassDarkTheme()): BorderStroke {
     return BorderStroke(
-        width = 1.dp,
+        width = 0.85.dp,
         brush = iosGlassRimBrush(isDark)
     )
 }
 
 /**
- * Full-screen iOS Liquid Glass ambient light-orb mesh backdrop.
- * Renders soft pastel radial glows in Light Mode and deep aurora glows in Dark Mode.
+ * Architectural Enterprise Liquid Glass backdrop:
+ * Ultra-subtle cool-slate mist in Light Mode and obsidian-titanium depth in Dark Mode (zero neon clutter).
  */
 @Composable
 fun IosGlassBackdrop(
@@ -93,60 +93,44 @@ fun IosGlassBackdrop(
             val w = size.width
             val h = size.height
 
-            // Base vertical canvas
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = if (isDark) {
-                        listOf(Color(0xFF060B17), Color(0xFF0B1325), Color(0xFF060913))
+                        listOf(Color(0xFF070B12), Color(0xFF0B111D), Color(0xFF070A10))
                     } else {
-                        listOf(Color(0xFFEAF2FF), Color(0xFFF3F6FC), Color(0xFFEDF3FA))
+                        listOf(Color(0xFFF2F5F9), Color(0xFFF6F8FB), Color(0xFFF0F4F8))
                     }
                 )
             )
 
-            // Top-left sapphire / sky ambient orb
+            // Subtle architectural top-left cobalt-slate light wash
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = if (isDark) {
-                        listOf(Color(0xFF0A84FF).copy(alpha = 0.28f), Color.Transparent)
+                        listOf(Color(0xFF1E3A5F).copy(alpha = 0.24f), Color.Transparent)
                     } else {
-                        listOf(Color(0xFF60A5FA).copy(alpha = 0.32f), Color.Transparent)
+                        listOf(Color(0xFF94B4D8).copy(alpha = 0.16f), Color.Transparent)
                     },
-                    center = Offset(w * 0.12f, h * 0.08f),
+                    center = Offset(w * 0.15f, h * 0.06f),
+                    radius = w * 0.90f
+                ),
+                radius = w * 0.90f,
+                center = Offset(w * 0.15f, h * 0.06f)
+            )
+
+            // Subtle bottom-right titanium sheen behind floating dock
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = if (isDark) {
+                        listOf(Color(0xFF1E293B).copy(alpha = 0.28f), Color.Transparent)
+                    } else {
+                        listOf(Color(0xFFCBD5E1).copy(alpha = 0.22f), Color.Transparent)
+                    },
+                    center = Offset(w * 0.85f, h * 0.92f),
                     radius = w * 0.85f
                 ),
                 radius = w * 0.85f,
-                center = Offset(w * 0.12f, h * 0.08f)
-            )
-
-            // Mid-right mint/cyan ambient orb
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (isDark) {
-                        listOf(Color(0xFF30D158).copy(alpha = 0.18f), Color.Transparent)
-                    } else {
-                        listOf(Color(0xFF38BDF8).copy(alpha = 0.24f), Color.Transparent)
-                    },
-                    center = Offset(w * 0.92f, h * 0.34f),
-                    radius = w * 0.78f
-                ),
-                radius = w * 0.78f,
-                center = Offset(w * 0.92f, h * 0.34f)
-            )
-
-            // Bottom-left indigo/violet ambient orb (shines through the floating glass dock!)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (isDark) {
-                        listOf(Color(0xFF5E5CE6).copy(alpha = 0.24f), Color.Transparent)
-                    } else {
-                        listOf(Color(0xFFA78BFA).copy(alpha = 0.24f), Color.Transparent)
-                    },
-                    center = Offset(w * 0.25f, h * 0.90f),
-                    radius = w * 0.80f
-                ),
-                radius = w * 0.80f,
-                center = Offset(w * 0.25f, h * 0.90f)
+                center = Offset(w * 0.85f, h * 0.92f)
             )
         }
         content()
@@ -154,18 +138,18 @@ fun IosGlassBackdrop(
 }
 
 /**
- * Translucent iOS Liquid Glass card with specular gradient fill and luminous rim border.
+ * Enterprise Liquid Glass card with crisp specular rim and restrained architectural shadow.
  */
 @Composable
 fun IosGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
-    shadowElevation: Dp = 6.dp,
+    shape: Shape = RoundedCornerShape(18.dp),
+    shadowElevation: Dp = 2.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = isGlassDarkTheme()
-    val shadowColor = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFF1E3A8A).copy(alpha = 0.10f)
+    val shadowColor = if (isDark) Color.Black.copy(alpha = 0.50f) else Color(0xFF0F172A).copy(alpha = 0.07f)
     Box(
         modifier = modifier
             .shadow(
@@ -176,19 +160,19 @@ fun IosGlassCard(
             )
             .clip(shape)
             .background(iosGlassFillBrush(isDark))
-            .border(width = 1.dp, brush = iosGlassRimBrush(isDark), shape = shape)
+            .border(width = 0.85.dp, brush = iosGlassRimBrush(isDark), shape = shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         content = content
     )
 }
 
 /**
- * Compact frosted glass pill for quick actions, tool chips, and header controls.
+ * Restrained Enterprise frosted glass pill for header controls & navigation chips.
  */
 @Composable
 fun IosGlassPill(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = RoundedCornerShape(14.dp),
     accentTint: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
@@ -198,13 +182,13 @@ fun IosGlassPill(
         Brush.linearGradient(
             colors = if (isDark) {
                 listOf(
-                    accentTint.copy(alpha = 0.24f),
-                    Color(0xFF1B2438).copy(alpha = 0.72f)
+                    Color(0xFF172133).copy(alpha = 0.90f),
+                    Color(0xFF111927).copy(alpha = 0.82f)
                 )
             } else {
                 listOf(
-                    Color.White.copy(alpha = 0.88f),
-                    accentTint.copy(alpha = 0.10f)
+                    Color.White.copy(alpha = 0.94f),
+                    Color(0xFFF8FAFC).copy(alpha = 0.86f)
                 )
             }
         )
@@ -216,7 +200,7 @@ fun IosGlassPill(
         modifier = modifier
             .clip(shape)
             .background(fillBrush)
-            .border(width = 1.dp, brush = iosGlassRimBrush(isDark), shape = shape)
+            .border(width = 0.85.dp, brush = iosGlassRimBrush(isDark), shape = shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         content = content
     )

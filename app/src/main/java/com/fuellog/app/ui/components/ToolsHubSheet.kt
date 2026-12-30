@@ -83,25 +83,28 @@ fun ToolsHubDialog(
         action()
     }
 
+    val primaryAccent = MaterialTheme.colorScheme.primary
+    val slateAccent = MaterialTheme.colorScheme.onSurfaceVariant
+
     val drivingTools = listOf(
-        GlassToolTile(Icons.Filled.DirectionsCar, if (isTh) "Car Mode" else "Car Mode", if (isTh) "สั่งเสียง & Bluetooth" else "Voice & BT Auto", Color(0xFF007AFF)) { launch(onOpenCarMode) },
-        GlassToolTile(Icons.Filled.Speed, "OBD-II", if (isTh) "สแกนรถ & โค้ดไฟ" else "Live ECU & DTC", Color(0xFFFF9500)) { launch(onOpenObd2Scanner) },
-        GlassToolTile(Icons.Filled.Bolt, if (isTh) "สถานีชาร์จ EV" else "EV Chargers", if (isTh) "แผนที่ & แวะชาร์จ" else "Map & Stops", Color(0xFF0EA5E9)) { launch(onOpenEvChargerMap) },
-        GlassToolTile(Icons.Filled.Map, if (isTh) "แผนที่ปั๊ม" else "Fuel Map", if (isTh) "ประวัติจุดเติม" else "Refill History", Color(0xFF34C759)) { launch(onOpenFuelHistoryMap) }
+        GlassToolTile(Icons.Filled.DirectionsCar, if (isTh) "Car Mode" else "Car Mode", if (isTh) "สั่งเสียง & Bluetooth" else "Voice & BT Auto", primaryAccent) { launch(onOpenCarMode) },
+        GlassToolTile(Icons.Filled.Speed, "OBD-II", if (isTh) "สแกนรถ & โค้ดไฟ" else "Live ECU & DTC", primaryAccent) { launch(onOpenObd2Scanner) },
+        GlassToolTile(Icons.Filled.Bolt, if (isTh) "สถานีชาร์จ EV" else "EV Chargers", if (isTh) "แผนที่ & แวะชาร์จ" else "Map & Stops", primaryAccent) { launch(onOpenEvChargerMap) },
+        GlassToolTile(Icons.Filled.Map, if (isTh) "แผนที่ปั๊ม" else "Fuel Map", if (isTh) "ประวัติจุดเติม" else "Refill History", slateAccent) { launch(onOpenFuelHistoryMap) }
     )
 
     val aiFinanceTools = listOf(
-        GlassToolTile(Icons.Filled.AutoAwesome, if (isTh) "ผู้ช่วย AI รถ" else "Ask Car AI", if (isTh) "วิเคราะห์ & พยากรณ์" else "Insights & 12M", Color(0xFF8B5CF6)) { launch(onOpenAskCarAi) },
-        GlassToolTile(Icons.Filled.Description, if (isTh) "เบิกค่าเดินทาง" else "Claim & Tax", if (isTh) "VAT 7% & กม." else "VAT & Mileage", Color(0xFF059669)) { launch(onOpenExpenseClaim) },
-        GlassToolTile(Icons.Filled.QrCode2, if (isTh) "หารทริป QR" else "Split Trip QR", if (isTh) "พร้อมเพย์สแกน" else "PromptPay QR", Color(0xFF113566)) { launch(onOpenTripSplitPromptPay) },
-        GlassToolTile(Icons.Filled.Calculate, if (isTh) "คำนวณค่าทริป" else "Trip Cost", if (isTh) "ค่าน้ำมันล่วงหน้า" else "Estimate Cost", Color(0xFF0284C7)) { launch(onOpenTripCalculator) }
+        GlassToolTile(Icons.Filled.AutoAwesome, if (isTh) "ผู้ช่วย AI รถ" else "Ask Car AI", if (isTh) "วิเคราะห์ & พยากรณ์" else "Insights & 12M", primaryAccent) { launch(onOpenAskCarAi) },
+        GlassToolTile(Icons.Filled.Description, if (isTh) "เบิกค่าเดินทาง" else "Claim & Tax", if (isTh) "VAT 7% & กม." else "VAT & Mileage", primaryAccent) { launch(onOpenExpenseClaim) },
+        GlassToolTile(Icons.Filled.QrCode2, if (isTh) "หารทริป QR" else "Split Trip QR", if (isTh) "พร้อมเพย์สแกน" else "PromptPay QR", primaryAccent) { launch(onOpenTripSplitPromptPay) },
+        GlassToolTile(Icons.Filled.Calculate, if (isTh) "คำนวณค่าทริป" else "Trip Cost", if (isTh) "ค่าน้ำมันล่วงหน้า" else "Estimate Cost", slateAccent) { launch(onOpenTripCalculator) }
     )
 
     val ownerTools = listOf(
-        GlassToolTile(Icons.Filled.Toll, if (isTh) "Easy Pass & คู่มือ" else "Thai Hub", if (isTh) "ทางด่วน & PDF รถ" else "Tolls & Service PDF", Color(0xFF0F766E)) { launch(onOpenThaiHub) },
-        GlassToolTile(Icons.Filled.Eco, if (isTh) "Eco & Wrapped" else "Eco & Wrapped", if (isTh) "คะแนน & Live EV" else "Score & Live EV", Color(0xFF10B981)) { launch(onOpenEcoWrapped) },
-        GlassToolTile(Icons.Filled.FolderShared, if (isTh) "เอกสารรถ" else "Glovebox", if (isTh) "ประกัน พ.ร.บ. ภาษี" else "Insurance & Tax", Color(0xFF5856D6)) { launch(onOpenGlovebox) },
-        GlassToolTile(Icons.AutoMirrored.Filled.CompareArrows, if (isTh) "เทียบรถในบ้าน" else "Compare Cars", if (isTh) "เทียบ บาท/กม." else "Cost per km", Color(0xFFAF52DE)) { launch(onOpenVehicleCompare) }
+        GlassToolTile(Icons.Filled.Toll, if (isTh) "Easy Pass & คู่มือ" else "Thai Hub", if (isTh) "ทางด่วน & PDF รถ" else "Tolls & Service PDF", primaryAccent) { launch(onOpenThaiHub) },
+        GlassToolTile(Icons.Filled.Eco, if (isTh) "Eco & Wrapped" else "Eco & Wrapped", if (isTh) "คะแนน & Live EV" else "Score & Live EV", Color(0xFF047857)) { launch(onOpenEcoWrapped) },
+        GlassToolTile(Icons.Filled.FolderShared, if (isTh) "เอกสารรถ" else "Glovebox", if (isTh) "ประกัน พ.ร.บ. ภาษี" else "Insurance & Tax", slateAccent) { launch(onOpenGlovebox) },
+        GlassToolTile(Icons.AutoMirrored.Filled.CompareArrows, if (isTh) "เทียบรถในบ้าน" else "Compare Cars", if (isTh) "เทียบ บาท/กม." else "Cost per km", slateAccent) { launch(onOpenVehicleCompare) }
     )
 
     Dialog(
