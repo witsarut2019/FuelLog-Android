@@ -95,6 +95,8 @@ fun DashboardScreen(
     onSelectAddEntryOption: (AddEntryOption) -> Unit,
     onSaveMonthlyBudget: (Double?) -> Unit = {},
     onOpenThaiFuelPrices: () -> Unit = {},
+    onOpenCarMode: () -> Unit = {},
+    onOpenObd2Scanner: () -> Unit = {},
     onOpenTripCalculator: () -> Unit = {},
     onOpenGlovebox: () -> Unit = {},
     onOpenFuelHistoryMap: () -> Unit = {},
@@ -309,10 +311,12 @@ fun DashboardScreen(
         item {
             val isTh = strings.language == AppLanguage.TH
             val tools = listOf(
-                Triple(if (isTh) "🧮 ค่าทริป" else "🧮 Trip", onOpenTripCalculator, Color(0xFF007AFF)),
+                Triple(if (isTh) "🚗 Car Mode" else "🚗 Car Mode", onOpenCarMode, Color(0xFF007AFF)),
+                Triple(if (isTh) "🔧 OBD-II" else "🔧 OBD-II", onOpenObd2Scanner, Color(0xFFFF9500)),
+                Triple(if (isTh) "🧮 ค่าทริป" else "🧮 Trip", onOpenTripCalculator, Color(0xFF0EA5E9)),
                 Triple(if (isTh) "🗂️ เอกสารรถ" else "🗂️ Glovebox", onOpenGlovebox, Color(0xFF5856D6)),
                 Triple(if (isTh) "🗺️ แผนที่ปั๊ม" else "🗺️ Fuel Map", onOpenFuelHistoryMap, Color(0xFF34C759)),
-                Triple(if (isTh) "⚖️ เทียบรถ" else "⚖️ Compare", onOpenVehicleCompare, Color(0xFFFF9500))
+                Triple(if (isTh) "⚖️ เทียบรถ" else "⚖️ Compare", onOpenVehicleCompare, Color(0xFFAF52DE))
             )
             androidx.compose.foundation.lazy.LazyRow(
                 modifier = Modifier.fillMaxWidth(),

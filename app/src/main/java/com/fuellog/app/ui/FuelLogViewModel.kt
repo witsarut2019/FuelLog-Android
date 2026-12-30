@@ -543,6 +543,69 @@ class FuelLogViewModel(
         }
     }
 
+    val carBluetoothAddress = preferences.carBluetoothAddress
+    val carBluetoothName = preferences.carBluetoothName
+    val bluetoothAutoLogEnabled = preferences.bluetoothAutoLogEnabled
+    val lastTripMinutes = preferences.lastTripMinutes
+
+    fun setCarBluetoothDevice(address: String?, name: String?) {
+        viewModelScope.launch { preferences.setCarBluetoothDevice(address, name) }
+    }
+
+    fun setBluetoothAutoLogEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setBluetoothAutoLogEnabled(enabled) }
+    }
+
+    fun saveVoiceQuickFuel(
+        command: com.fuellog.app.car.ParsedVoiceFuelCommand,
+        liveBoard: com.fuellog.app.domain.ThaiFuelPriceBoard?
+    ) {
+        val state = uiState.value
+        val vehicle = state.activeVehicle ?: return
+        if (!command.hasActionableAmount) return
+        viewModelScope.launch {
+            val fuelType = command.fuelType ?: vehicle.fuelType
+            val defaultPrice = if (fuelType.isElectric) {
+                7.5
+            } else {
+                liveBoard?.let { com.fuellog.app.domain.ThaiFuelPriceService.priceForFuelType(it, fuelType) } ?: 35.85
+            }
+            val totalCost: Double
+            val liters: Double
+            val unitPrice: Double
+            when {
+                command.totalCostThb != null && command.litersOrKwh != null -> {
+                    totalCost = command.totalCostThb
+                    liters = command.litersOrKwh
+                    unitPrice = (totalCost / liters).coerceAtLeast(0.01)
+                }
+                command.totalCostThb != null -> {
+                    totalCost = command.totalCostThb
+                    unitPrice = defaultPrice
+                    liters = (totalCost / unitPrice).coerceAtLeast(0.01)
+                }
+                else -> {
+                    liters = command.litersOrKwh ?: 1.0
+                    unitPrice = defaultPrice
+                    totalCost = liters * unitPrice
+                }
+            }
+            val entry = FuelEntry(
+                vehicleId = vehicle.id,
+                timestamp = System.currentTimeMillis(),
+                odometerKm = command.odometerKm ?: state.lifetimeLatestOdometerKm,
+                liters = liters,
+                pricePerLiter = unitPrice,
+                totalCost = totalCost,
+                fuelType = fuelType,
+                isFullTank = true,
+                stationName = command.stationName.orEmpty(),
+                notes = "🎙️ ${command.rawText}"
+            )
+            repository.saveFuelEntry(entry)
+        }
+    }
+
     fun loadDemoData() {
         viewModelScope.launch {
             val defaultId = repository.seedDemoData()

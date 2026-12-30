@@ -45,6 +45,11 @@ class UserPreferences(private val context: Context) {
         val MONTHLY_BUDGET_THB = doublePreferencesKey("monthly_budget_thb")
         val PRICE_ALERT_ENABLED = booleanPreferencesKey("price_alert_enabled")
         val LAST_BACKUP_MILLIS = longPreferencesKey("last_backup_millis")
+        val CAR_BT_ADDRESS = stringPreferencesKey("car_bt_address")
+        val CAR_BT_NAME = stringPreferencesKey("car_bt_name")
+        val BT_AUTO_LOG_ENABLED = booleanPreferencesKey("bt_auto_log_enabled")
+        val ACTIVE_TRIP_START_MILLIS = longPreferencesKey("active_trip_start_millis")
+        val LAST_TRIP_MINUTES = longPreferencesKey("last_trip_minutes")
     }
 
     val selectedVehicleId: Flow<Long?> = context.dataStore.data.map { prefs ->
@@ -73,6 +78,26 @@ class UserPreferences(private val context: Context) {
 
     val lastBackupMillis: Flow<Long?> = context.dataStore.data.map { prefs ->
         prefs[Keys.LAST_BACKUP_MILLIS]
+    }
+
+    val carBluetoothAddress: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.CAR_BT_ADDRESS]
+    }
+
+    val carBluetoothName: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.CAR_BT_NAME]
+    }
+
+    val bluetoothAutoLogEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.BT_AUTO_LOG_ENABLED] ?: false
+    }
+
+    val activeTripStartMillis: Flow<Long?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.ACTIVE_TRIP_START_MILLIS]
+    }
+
+    val lastTripMinutes: Flow<Long?> = context.dataStore.data.map { prefs ->
+        prefs[Keys.LAST_TRIP_MINUTES]
     }
 
     suspend fun setSelectedVehicleId(vehicleId: Long?) {
@@ -122,6 +147,40 @@ class UserPreferences(private val context: Context) {
     suspend fun setLastBackupMillis(millis: Long) {
         context.dataStore.edit { prefs ->
             prefs[Keys.LAST_BACKUP_MILLIS] = millis
+        }
+    }
+
+    suspend fun setCarBluetoothDevice(address: String?, name: String?) {
+        context.dataStore.edit { prefs ->
+            if (address.isNullOrBlank()) {
+                prefs.remove(Keys.CAR_BT_ADDRESS)
+                prefs.remove(Keys.CAR_BT_NAME)
+                prefs[Keys.BT_AUTO_LOG_ENABLED] = false
+            } else {
+                prefs[Keys.CAR_BT_ADDRESS] = address
+                prefs[Keys.CAR_BT_NAME] = name.orEmpty().ifBlank { address }
+                prefs[Keys.BT_AUTO_LOG_ENABLED] = true
+            }
+        }
+    }
+
+    suspend fun setBluetoothAutoLogEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.BT_AUTO_LOG_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setActiveTripStartMillis(millis: Long?) {
+        context.dataStore.edit { prefs ->
+            if (millis == null) prefs.remove(Keys.ACTIVE_TRIP_START_MILLIS)
+            else prefs[Keys.ACTIVE_TRIP_START_MILLIS] = millis
+        }
+    }
+
+    suspend fun setLastTripMinutes(minutes: Long?) {
+        context.dataStore.edit { prefs ->
+            if (minutes == null) prefs.remove(Keys.LAST_TRIP_MINUTES)
+            else prefs[Keys.LAST_TRIP_MINUTES] = minutes
         }
     }
 }

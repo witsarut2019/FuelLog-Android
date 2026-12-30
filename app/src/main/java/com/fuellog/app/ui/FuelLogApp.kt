@@ -94,9 +94,15 @@ private enum class MainTab(val icon: ImageVector) {
 @Composable
 fun FuelLogApp(
     viewModel: FuelLogViewModel,
-    openAddFuelOnLaunch: Boolean = false
+    openAddFuelOnLaunch: Boolean = false,
+    openCarModeOnLaunch: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val carBtAddress by viewModel.carBluetoothAddress.collectAsStateWithLifecycle(initialValue = null)
+    val carBtName by viewModel.carBluetoothName.collectAsStateWithLifecycle(initialValue = null)
+    val btAutoLogEnabled by viewModel.bluetoothAutoLogEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val lastTripMinutes by viewModel.lastTripMinutes.collectAsStateWithLifecycle(initialValue = null)
+
     val strings = remember(state.language) { stringsFor(state.language) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -108,6 +114,7 @@ fun FuelLogApp(
 
     var showFuelDialog by remember { mutableStateOf(openAddFuelOnLaunch) }
     var editingFuelEntry by remember { mutableStateOf<FuelEntry?>(null) }
+    var obdPrefillOdometerKm by remember { mutableStateOf<Double?>(null) }
 
     var showExpenseDialog by remember { mutableStateOf(false) }
     var editingExpenseEntry by remember { mutableStateOf<ExpenseEntry?>(null) }
@@ -123,7 +130,16 @@ fun FuelLogApp(
     var showTripCalculatorDialog by remember { mutableStateOf(false) }
     var showGloveboxDialog by remember { mutableStateOf(false) }
     var showFuelHistoryMapDialog by remember { mutableStateOf(false) }
+    var showCarModeDialog by remember { mutableStateOf(openCarModeOnLaunch) }
+    var showObd2ScannerDialog by remember { mutableStateOf(false) }
+    var liveFuelPriceBoard by remember { mutableStateOf<com.fuellog.app.domain.ThaiFuelPriceBoard?>(null) }
     var vehicleComparisonRows by remember { mutableStateOf<List<com.fuellog.app.ui.components.VehicleComparisonRow>?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(showCarModeDialog) {
+        if (showCarModeDialog && liveFuelPriceBoard == null) {
+            liveFuelPriceBoard = com.fuellog.app.domain.ThaiFuelPriceService.fetchPrices(forceRefresh = false)
+        }
+    }
 
     val handleAddEntryOption: (AddEntryOption) -> Unit = { option ->
         when (option) {
@@ -539,6 +555,8 @@ fun FuelLogApp(
                             onSelectAddEntryOption = handleAddEntryOption,
                             onSaveMonthlyBudget = viewModel::setMonthlyBudget,
                             onOpenThaiFuelPrices = { showThaiFuelPricesDialog = true },
+                            onOpenCarMode = { showCarModeDialog = true },
+                            onOpenObd2Scanner = { showObd2ScannerDialog = true },
                             onOpenTripCalculator = { showTripCalculatorDialog = true },
                             onOpenGlovebox = { showGloveboxDialog = true },
                             onOpenFuelHistoryMap = { showFuelHistoryMapDialog = true },
@@ -761,7 +779,7 @@ fun FuelLogApp(
                 }
                 FuelEntryDialog(
                     vehicle = state.activeVehicle!!,
-                    lastOdometerKm = state.lifetimeLatestOdometerKm,
+                    lastOdometerKm = obdPrefillOdometerKm ?: state.lifetimeLatestOdometerKm,
                     existing = editingFuelEntry,
                     existingFuelEntries = allFuelEntries,
                     onSave = { entry ->
@@ -769,10 +787,12 @@ fun FuelLogApp(
                         com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
                         showFuelDialog = false
                         editingFuelEntry = null
+                        obdPrefillOdometerKm = null
                     },
                     onDismiss = {
                         showFuelDialog = false
                         editingFuelEntry = null
+                        obdPrefillOdometerKm = null
                     }
                 )
             }
@@ -868,6 +888,44 @@ fun FuelLogApp(
                 com.fuellog.app.ui.components.VehicleComparisonDialog(
                     rows = rows,
                     onDismiss = { vehicleComparisonRows = null }
+                )
+            }
+
+            if (showCarModeDialog) {
+                com.fuellog.app.ui.components.CarModeDialog(
+                    vehicle = state.activeVehicle,
+                    summary = state.summary,
+                    fuelPriceBoard = liveFuelPriceBoard,
+                    overdueOrSoonCount = state.urgentReminderCount,
+                    carBtName = carBtName,
+                    carBtAddress = carBtAddress,
+                    btAutoLogEnabled = btAutoLogEnabled,
+                    lastTripMinutes = lastTripMinutes,
+                    onSelectCarBluetooth = viewModel::setCarBluetoothDevice,
+                    onToggleBtAutoLog = viewModel::setBluetoothAutoLogEnabled,
+                    onQuickSaveVoiceFuel = { cmd ->
+                        viewModel.saveVoiceQuickFuel(cmd, liveFuelPriceBoard)
+                        com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
+                    },
+                    onOpenAddFuel = {
+                        editingFuelEntry = null
+                        showFuelDialog = true
+                    },
+                    onOpenObd2Scanner = { showObd2ScannerDialog = true },
+                    onDismiss = { showCarModeDialog = false }
+                )
+            }
+
+            if (showObd2ScannerDialog) {
+                com.fuellog.app.ui.components.Obd2ScannerDialog(
+                    latestVehicleOdometerKm = state.lifetimeLatestOdometerKm,
+                    onUseOdometerForFuelLog = { ecuOdo ->
+                        obdPrefillOdometerKm = ecuOdo
+                        editingFuelEntry = null
+                        showCarModeDialog = false
+                        showFuelDialog = true
+                    },
+                    onDismiss = { showObd2ScannerDialog = false }
                 )
             }
         }
