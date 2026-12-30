@@ -42,7 +42,7 @@ class FuelPriceAlertWorker(
     companion object {
         private const val WORK_NAME = "fuellog_fuel_price_alert"
         private const val CHANNEL_ID = "fuellog_price_alerts"
-        private const val NOTIFICATION_ID = 4201
+        private const val NOTIFICATION_ID = 4101
 
         fun scheduleDailyCheck(context: Context) {
             val request = PeriodicWorkRequestBuilder<FuelPriceAlertWorker>(
@@ -83,6 +83,10 @@ class FuelPriceAlertWorker(
                 return if (isTh) "พรุ่งนี้ราคาน้ำมันคงที่" else "Fuel prices unchanged tomorrow"
             }
 
+            val tankLiters = activeVehicle?.tankCapacityLiters?.takeIf { it > 0.0 } ?: 45.0
+            val tankSavings = abs(featured.diffTomorrow) * tankLiters
+            val carLabel = activeVehicle?.name?.takeIf { it.isNotBlank() }
+
             val isUp = featured.diffTomorrow > 0.001
             val isDown = featured.diffTomorrow < -0.001
             val title = when {
@@ -105,19 +109,36 @@ class FuelPriceAlertWorker(
 
             val body = when {
                 isUp -> if (isTh) {
-                    String.format(Locale.US, "ราคาพรุ่งนี้เป็น ฿%.2f/ล. แนะนำเติมน้ำมันวันนี้ก่อน 05:00 น.", featured.priceTomorrow)
+                    val carPrefix = carLabel?.let { "รถ $it: " } ?: ""
+                    String.format(
+                        Locale.US,
+                        "%sเติมคืนนี้ก่อน 05:00 น. ประหยัดทันที ฿%.0f (ถัง %.0f ล.) • พรุ่งนี้ ฿%.2f/ล.",
+                        carPrefix, tankSavings, tankLiters, featured.priceTomorrow
+                    )
                 } else {
-                    String.format(Locale.US, "Tomorrow ฿%.2f/L — consider refilling today before 05:00.", featured.priceTomorrow)
+                    String.format(
+                        Locale.US,
+                        "Refill tonight before 05:00 to save ฿%.0f (%.0fL tank) • Tomorrow ฿%.2f/L.",
+                        tankSavings, tankLiters, featured.priceTomorrow
+                    )
                 }
                 isDown -> if (isTh) {
-                    String.format(Locale.US, "ราคาพรุ่งนี้ลดลงเหลือ ฿%.2f/ล. (มีผล 05:00 น.)", featured.priceTomorrow)
+                    String.format(
+                        Locale.US,
+                        "รอเติมพรุ่งนี้หลัง 05:00 น. ประหยัด ฿%.0f (ถัง %.0f ล.) • เหลือ ฿%.2f/ล.",
+                        tankSavings, tankLiters, featured.priceTomorrow
+                    )
                 } else {
-                    String.format(Locale.US, "Tomorrow drops to ฿%.2f/L (effective 05:00).", featured.priceTomorrow)
+                    String.format(
+                        Locale.US,
+                        "Wait until tomorrow 05:00 to save ฿%.0f (%.0fL tank) • Drops to ฿%.2f/L.",
+                        tankSavings, tankLiters, featured.priceTomorrow
+                    )
                 }
                 else -> if (isTh) {
-                    "ระบบแจ้งเตือนราคาน้ำมันพร้อมทำงานอัตโนมัติทุกวัน"
+                    String.format(Locale.US, "ระบบแจ้งเตือนราคาน้ำมันเจาะจงถัง %.0f ลิตร พร้อมทำงานอัตโนมัติทุกวัน", tankLiters)
                 } else {
-                    "Daily automatic fuel price change alerts are active."
+                    String.format(Locale.US, "Daily tank-specific (%.0fL) fuel price alerts are active.", tankLiters)
                 }
             }
 

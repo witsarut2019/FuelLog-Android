@@ -97,6 +97,10 @@ fun DashboardScreen(
     onOpenThaiFuelPrices: () -> Unit = {},
     onOpenCarMode: () -> Unit = {},
     onOpenObd2Scanner: () -> Unit = {},
+    onOpenAskCarAi: () -> Unit = {},
+    onOpenExpenseClaim: () -> Unit = {},
+    onOpenEvChargerMap: () -> Unit = {},
+    onOpenThaiHub: () -> Unit = {},
     onOpenTripCalculator: () -> Unit = {},
     onOpenGlovebox: () -> Unit = {},
     onOpenFuelHistoryMap: () -> Unit = {},
@@ -311,7 +315,11 @@ fun DashboardScreen(
         item {
             val isTh = strings.language == AppLanguage.TH
             val tools = listOf(
-                Triple(if (isTh) "🚗 Car Mode" else "🚗 Car Mode", onOpenCarMode, Color(0xFF007AFF)),
+                Triple(if (isTh) "🧠 AI รถ" else "🧠 Car AI", onOpenAskCarAi, Color(0xFF8B5CF6)),
+                Triple(if (isTh) "🇹🇭 Easy Pass & คู่มือ" else "🇹🇭 Thai Hub", onOpenThaiHub, Color(0xFF0F766E)),
+                Triple(if (isTh) "⚡ ชาร์จ EV" else "⚡ EV Map", onOpenEvChargerMap, Color(0xFF007AFF)),
+                Triple(if (isTh) "🧾 เบิกค่าเดินทาง" else "🧾 Claim/Tax", onOpenExpenseClaim, Color(0xFF059669)),
+                Triple(if (isTh) "🚗 Car Mode" else "🚗 Car Mode", onOpenCarMode, Color(0xFF2563EB)),
                 Triple(if (isTh) "🔧 OBD-II" else "🔧 OBD-II", onOpenObd2Scanner, Color(0xFFFF9500)),
                 Triple(if (isTh) "🧮 ค่าทริป" else "🧮 Trip", onOpenTripCalculator, Color(0xFF0EA5E9)),
                 Triple(if (isTh) "🗂️ เอกสารรถ" else "🗂️ Glovebox", onOpenGlovebox, Color(0xFF5856D6)),

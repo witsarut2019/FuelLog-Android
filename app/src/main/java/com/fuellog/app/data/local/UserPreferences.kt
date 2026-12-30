@@ -50,6 +50,8 @@ class UserPreferences(private val context: Context) {
         val BT_AUTO_LOG_ENABLED = booleanPreferencesKey("bt_auto_log_enabled")
         val ACTIVE_TRIP_START_MILLIS = longPreferencesKey("active_trip_start_millis")
         val LAST_TRIP_MINUTES = longPreferencesKey("last_trip_minutes")
+        val EASY_PASS_BALANCE = doublePreferencesKey("easy_pass_balance")
+        val EASY_PASS_LOW_ALERT = doublePreferencesKey("easy_pass_low_alert")
     }
 
     val selectedVehicleId: Flow<Long?> = context.dataStore.data.map { prefs ->
@@ -98,6 +100,14 @@ class UserPreferences(private val context: Context) {
 
     val lastTripMinutes: Flow<Long?> = context.dataStore.data.map { prefs ->
         prefs[Keys.LAST_TRIP_MINUTES]
+    }
+
+    val easyPassBalanceThb: Flow<Double> = context.dataStore.data.map { prefs ->
+        prefs[Keys.EASY_PASS_BALANCE] ?: 500.0
+    }
+
+    val easyPassLowAlertThb: Flow<Double> = context.dataStore.data.map { prefs ->
+        prefs[Keys.EASY_PASS_LOW_ALERT] ?: 200.0
     }
 
     suspend fun setSelectedVehicleId(vehicleId: Long?) {
@@ -181,6 +191,18 @@ class UserPreferences(private val context: Context) {
         context.dataStore.edit { prefs ->
             if (minutes == null) prefs.remove(Keys.LAST_TRIP_MINUTES)
             else prefs[Keys.LAST_TRIP_MINUTES] = minutes
+        }
+    }
+
+    suspend fun setEasyPassBalanceThb(balance: Double) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.EASY_PASS_BALANCE] = balance.coerceAtLeast(0.0)
+        }
+    }
+
+    suspend fun setEasyPassLowAlertThb(threshold: Double) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.EASY_PASS_LOW_ALERT] = threshold.coerceAtLeast(0.0)
         }
     }
 }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -547,6 +548,8 @@ class FuelLogViewModel(
     val carBluetoothName = preferences.carBluetoothName
     val bluetoothAutoLogEnabled = preferences.bluetoothAutoLogEnabled
     val lastTripMinutes = preferences.lastTripMinutes
+    val easyPassBalanceThb = preferences.easyPassBalanceThb
+    val easyPassLowAlertThb = preferences.easyPassLowAlertThb
 
     fun setCarBluetoothDevice(address: String?, name: String?) {
         viewModelScope.launch { preferences.setCarBluetoothDevice(address, name) }
@@ -554,6 +557,37 @@ class FuelLogViewModel(
 
     fun setBluetoothAutoLogEnabled(enabled: Boolean) {
         viewModelScope.launch { preferences.setBluetoothAutoLogEnabled(enabled) }
+    }
+
+    fun topUpEasyPass(amountThb: Double) {
+        if (amountThb <= 0.0) return
+        viewModelScope.launch {
+            val current = preferences.easyPassBalanceThb.first()
+            preferences.setEasyPassBalanceThb(current + amountThb)
+        }
+    }
+
+    fun deductTollAndLog(amountThb: Double, label: String, isMFlow: Boolean) {
+        val vehicle = uiState.value.activeVehicle ?: return
+        if (amountThb <= 0.0) return
+        viewModelScope.launch {
+            if (!isMFlow) {
+                val current = preferences.easyPassBalanceThb.first()
+                preferences.setEasyPassBalanceThb((current - amountThb).coerceAtLeast(0.0))
+            }
+            repository.saveExpenseEntry(
+                ExpenseEntry(
+                    vehicleId = vehicle.id,
+                    timestamp = System.currentTimeMillis(),
+                    title = label,
+                    category = ExpenseCategory.TOLL,
+                    amount = amountThb,
+                    odometerKm = uiState.value.lifetimeLatestOdometerKm.takeIf { it > 0.0 },
+                    vendor = if (isMFlow) "M-Flow" else "Easy Pass",
+                    notes = if (isMFlow) "M-Flow Quick Pass" else "Easy Pass Auto-Deduct"
+                )
+            )
+        }
     }
 
     fun saveVoiceQuickFuel(

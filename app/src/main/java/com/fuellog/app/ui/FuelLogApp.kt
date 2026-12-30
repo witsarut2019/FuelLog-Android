@@ -102,6 +102,8 @@ fun FuelLogApp(
     val carBtName by viewModel.carBluetoothName.collectAsStateWithLifecycle(initialValue = null)
     val btAutoLogEnabled by viewModel.bluetoothAutoLogEnabled.collectAsStateWithLifecycle(initialValue = false)
     val lastTripMinutes by viewModel.lastTripMinutes.collectAsStateWithLifecycle(initialValue = null)
+    val easyPassBalanceThb by viewModel.easyPassBalanceThb.collectAsStateWithLifecycle(initialValue = 500.0)
+    val easyPassLowAlertThb by viewModel.easyPassLowAlertThb.collectAsStateWithLifecycle(initialValue = 200.0)
 
     val strings = remember(state.language) { stringsFor(state.language) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -132,6 +134,11 @@ fun FuelLogApp(
     var showFuelHistoryMapDialog by remember { mutableStateOf(false) }
     var showCarModeDialog by remember { mutableStateOf(openCarModeOnLaunch) }
     var showObd2ScannerDialog by remember { mutableStateOf(false) }
+    var showAskCarAiDialog by remember { mutableStateOf(false) }
+    var showExpenseClaimDialog by remember { mutableStateOf(false) }
+    var showEvChargerMapDialog by remember { mutableStateOf(false) }
+    var showThaiHubDialog by remember { mutableStateOf(false) }
+    var pendingClaimCsvContent by remember { mutableStateOf<String?>(null) }
     var liveFuelPriceBoard by remember { mutableStateOf<com.fuellog.app.domain.ThaiFuelPriceBoard?>(null) }
     var vehicleComparisonRows by remember { mutableStateOf<List<com.fuellog.app.ui.components.VehicleComparisonRow>?>(null) }
 
@@ -264,6 +271,64 @@ fun FuelLogApp(
                     if (isTh) "ส่งออกรายงาน PDF สำเร็จ" else "PDF report exported"
                 } else {
                     if (isTh) "ไม่สามารถส่งออก PDF ได้" else "Failed to export PDF"
+                }
+            )
+        }
+    }
+
+    // Expense Claim CSV SAF launcher
+    val exportClaimCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        val csv = pendingClaimCsvContent
+        pendingClaimCsvContent = null
+        if (uri == null || csv.isNullOrBlank()) return@rememberLauncherForActivityResult
+        val isTh = state.language == AppLanguage.TH
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(csv.toByteArray(Charsets.UTF_8))
+                    }
+                }.isSuccess
+            }
+            snackbarHostState.showSnackbar(
+                if (ok) {
+                    if (isTh) "ส่งออกเอกสารเบิกค่าเดินทางสำเร็จ" else "Expense claim CSV exported"
+                } else {
+                    if (isTh) "ส่งออกเอกสารไม่สำเร็จ" else "Export failed"
+                }
+            )
+        }
+    }
+
+    // Digital Service Book PDF SAF launcher
+    val exportServiceBookPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val vehicle = state.activeVehicle ?: return@rememberLauncherForActivityResult
+        val isTh = state.language == AppLanguage.TH
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        com.fuellog.app.domain.DigitalServiceBookGenerator.writeServiceBookPdf(
+                            outputStream = out,
+                            vehicle = vehicle,
+                            latestOdometerKm = state.lifetimeLatestOdometerKm,
+                            summary = state.summary,
+                            expenses = state.allExpenses,
+                            isTh = isTh
+                        )
+                    }
+                }.isSuccess
+            }
+            snackbarHostState.showSnackbar(
+                if (ok) {
+                    if (isTh) "ส่งออกสมุดคู่มือรถ PDF สำเร็จ" else "Digital Service Book PDF exported"
+                } else {
+                    if (isTh) "ไม่สามารถส่งออกสมุดคู่มือรถได้" else "Failed to export Service Book"
                 }
             )
         }
@@ -557,6 +622,10 @@ fun FuelLogApp(
                             onOpenThaiFuelPrices = { showThaiFuelPricesDialog = true },
                             onOpenCarMode = { showCarModeDialog = true },
                             onOpenObd2Scanner = { showObd2ScannerDialog = true },
+                            onOpenAskCarAi = { showAskCarAiDialog = true },
+                            onOpenExpenseClaim = { showExpenseClaimDialog = true },
+                            onOpenEvChargerMap = { showEvChargerMapDialog = true },
+                            onOpenThaiHub = { showThaiHubDialog = true },
                             onOpenTripCalculator = { showTripCalculatorDialog = true },
                             onOpenGlovebox = { showGloveboxDialog = true },
                             onOpenFuelHistoryMap = { showFuelHistoryMapDialog = true },
@@ -926,6 +995,63 @@ fun FuelLogApp(
                         showFuelDialog = true
                     },
                     onDismiss = { showObd2ScannerDialog = false }
+                )
+            }
+
+            if (showAskCarAiDialog) {
+                com.fuellog.app.ui.components.AskCarAiDialog(
+                    vehicle = state.activeVehicle,
+                    computedLogs = state.allComputedFuelLogs,
+                    expenses = state.allExpenses,
+                    reminders = state.reminders,
+                    summary = state.summary,
+                    onDismiss = { showAskCarAiDialog = false }
+                )
+            }
+
+            if (showExpenseClaimDialog && state.activeVehicle != null) {
+                com.fuellog.app.ui.components.ExpenseClaimDialog(
+                    vehicle = state.activeVehicle!!,
+                    fuelEntries = state.allComputedFuelLogs.map { it.entry },
+                    expenses = state.allExpenses,
+                    onExportClaimCsv = { csvContent, filename ->
+                        pendingClaimCsvContent = csvContent
+                        exportClaimCsvLauncher.launch(filename)
+                    },
+                    onDismiss = { showExpenseClaimDialog = false }
+                )
+            }
+
+            if (showEvChargerMapDialog) {
+                com.fuellog.app.ui.components.EvChargerMapDialog(
+                    onDismiss = { showEvChargerMapDialog = false }
+                )
+            }
+
+            if (showThaiHubDialog && state.activeVehicle != null) {
+                com.fuellog.app.ui.components.ThaiSuperpowersHubDialog(
+                    vehicle = state.activeVehicle!!,
+                    latestOdometerKm = state.lifetimeLatestOdometerKm,
+                    summary = state.summary,
+                    expenses = state.allExpenses,
+                    easyPassBalanceThb = easyPassBalanceThb,
+                    easyPassLowAlertThb = easyPassLowAlertThb,
+                    onTopUpEasyPass = viewModel::topUpEasyPass,
+                    onDeductTollAndLog = viewModel::deductTollAndLog,
+                    onTestTankPriceAlert = {
+                        scope.launch {
+                            val res = com.fuellog.app.notifications.FuelPriceAlertWorker.checkAndNotify(
+                                context = context,
+                                forceNotifyIfUnchanged = true
+                            )
+                            snackbarHostState.showSnackbar(res)
+                        }
+                    },
+                    onExportServiceBookPdf = {
+                        val safeName = state.activeVehicle!!.name.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                        exportServiceBookPdfLauncher.launch("FuelLog_ServiceBook_${safeName}.pdf")
+                    },
+                    onDismiss = { showThaiHubDialog = false }
                 )
             }
         }
