@@ -18,9 +18,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocalGasStation
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Toll
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -388,7 +388,7 @@ fun ThaiSuperpowersHubDialog(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.MenuBook, contentDescription = null, tint = Color(0xFF0F766E))
+                                        Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = Color(0xFF0F766E))
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = if (isTh) "สมุดคู่มือประวัติรถดิจิทัล" else "Verified Digital Service Book",

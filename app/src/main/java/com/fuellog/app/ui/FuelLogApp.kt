@@ -104,6 +104,7 @@ fun FuelLogApp(
     val lastTripMinutes by viewModel.lastTripMinutes.collectAsStateWithLifecycle(initialValue = null)
     val easyPassBalanceThb by viewModel.easyPassBalanceThb.collectAsStateWithLifecycle(initialValue = 500.0)
     val easyPassLowAlertThb by viewModel.easyPassLowAlertThb.collectAsStateWithLifecycle(initialValue = 200.0)
+    val promptPayId by viewModel.promptPayId.collectAsStateWithLifecycle(initialValue = "")
 
     val strings = remember(state.language) { stringsFor(state.language) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -138,6 +139,8 @@ fun FuelLogApp(
     var showExpenseClaimDialog by remember { mutableStateOf(false) }
     var showEvChargerMapDialog by remember { mutableStateOf(false) }
     var showThaiHubDialog by remember { mutableStateOf(false) }
+    var showEcoWrappedDialog by remember { mutableStateOf(false) }
+    var showTripSplitQrDialog by remember { mutableStateOf(false) }
     var pendingClaimCsvContent by remember { mutableStateOf<String?>(null) }
     var liveFuelPriceBoard by remember { mutableStateOf<com.fuellog.app.domain.ThaiFuelPriceBoard?>(null) }
     var vehicleComparisonRows by remember { mutableStateOf<List<com.fuellog.app.ui.components.VehicleComparisonRow>?>(null) }
@@ -626,6 +629,8 @@ fun FuelLogApp(
                             onOpenExpenseClaim = { showExpenseClaimDialog = true },
                             onOpenEvChargerMap = { showEvChargerMapDialog = true },
                             onOpenThaiHub = { showThaiHubDialog = true },
+                            onOpenEcoWrapped = { showEcoWrappedDialog = true },
+                            onOpenTripSplitPromptPay = { showTripSplitQrDialog = true },
                             onOpenTripCalculator = { showTripCalculatorDialog = true },
                             onOpenGlovebox = { showGloveboxDialog = true },
                             onOpenFuelHistoryMap = { showFuelHistoryMapDialog = true },
@@ -1052,6 +1057,30 @@ fun FuelLogApp(
                         exportServiceBookPdfLauncher.launch("FuelLog_ServiceBook_${safeName}.pdf")
                     },
                     onDismiss = { showThaiHubDialog = false }
+                )
+            }
+
+            if (showEcoWrappedDialog) {
+                com.fuellog.app.ui.components.EcoWrappedDialog(
+                    vehicle = state.activeVehicle,
+                    computedLogs = state.allComputedFuelLogs,
+                    expenses = state.allExpenses,
+                    summary = state.summary,
+                    onSaveEvChargeLog = { kwh, cost, sSoc, eSoc ->
+                        viewModel.saveEvLiveChargeLog(kwh, cost, sSoc, eSoc)
+                        com.fuellog.app.widget.FuelLogWidgetProvider.refreshAll(context)
+                    },
+                    onDismiss = { showEcoWrappedDialog = false }
+                )
+            }
+
+            if (showTripSplitQrDialog) {
+                com.fuellog.app.ui.components.TripSplitPromptPayDialog(
+                    fuelEntries = state.allComputedFuelLogs.map { it.entry },
+                    expenses = state.allExpenses,
+                    savedPromptPayId = promptPayId,
+                    onSavePromptPayId = viewModel::setPromptPayId,
+                    onDismiss = { showTripSplitQrDialog = false }
                 )
             }
         }

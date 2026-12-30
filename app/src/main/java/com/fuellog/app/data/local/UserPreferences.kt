@@ -52,6 +52,7 @@ class UserPreferences(private val context: Context) {
         val LAST_TRIP_MINUTES = longPreferencesKey("last_trip_minutes")
         val EASY_PASS_BALANCE = doublePreferencesKey("easy_pass_balance")
         val EASY_PASS_LOW_ALERT = doublePreferencesKey("easy_pass_low_alert")
+        val PROMPT_PAY_ID = stringPreferencesKey("prompt_pay_id")
     }
 
     val selectedVehicleId: Flow<Long?> = context.dataStore.data.map { prefs ->
@@ -108,6 +109,10 @@ class UserPreferences(private val context: Context) {
 
     val easyPassLowAlertThb: Flow<Double> = context.dataStore.data.map { prefs ->
         prefs[Keys.EASY_PASS_LOW_ALERT] ?: 200.0
+    }
+
+    val promptPayId: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.PROMPT_PAY_ID] ?: ""
     }
 
     suspend fun setSelectedVehicleId(vehicleId: Long?) {
@@ -203,6 +208,14 @@ class UserPreferences(private val context: Context) {
     suspend fun setEasyPassLowAlertThb(threshold: Double) {
         context.dataStore.edit { prefs ->
             prefs[Keys.EASY_PASS_LOW_ALERT] = threshold.coerceAtLeast(0.0)
+        }
+    }
+
+    suspend fun setPromptPayId(id: String) {
+        context.dataStore.edit { prefs ->
+            val digits = id.filter { it.isDigit() }.take(13)
+            if (digits.isBlank()) prefs.remove(Keys.PROMPT_PAY_ID)
+            else prefs[Keys.PROMPT_PAY_ID] = digits
         }
     }
 }

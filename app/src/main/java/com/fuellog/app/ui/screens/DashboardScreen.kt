@@ -101,6 +101,8 @@ fun DashboardScreen(
     onOpenExpenseClaim: () -> Unit = {},
     onOpenEvChargerMap: () -> Unit = {},
     onOpenThaiHub: () -> Unit = {},
+    onOpenEcoWrapped: () -> Unit = {},
+    onOpenTripSplitPromptPay: () -> Unit = {},
     onOpenTripCalculator: () -> Unit = {},
     onOpenGlovebox: () -> Unit = {},
     onOpenFuelHistoryMap: () -> Unit = {},
@@ -315,6 +317,8 @@ fun DashboardScreen(
         item {
             val isTh = strings.language == AppLanguage.TH
             val tools = listOf(
+                Triple(if (isTh) "💸 หารทริป QR" else "💸 Split QR", onOpenTripSplitPromptPay, Color(0xFF113566)),
+                Triple(if (isTh) "🏆 Eco & Wrapped" else "🏆 Wrapped", onOpenEcoWrapped, Color(0xFF10B981)),
                 Triple(if (isTh) "🧠 AI รถ" else "🧠 Car AI", onOpenAskCarAi, Color(0xFF8B5CF6)),
                 Triple(if (isTh) "🇹🇭 Easy Pass & คู่มือ" else "🇹🇭 Thai Hub", onOpenThaiHub, Color(0xFF0F766E)),
                 Triple(if (isTh) "⚡ ชาร์จ EV" else "⚡ EV Map", onOpenEvChargerMap, Color(0xFF007AFF)),

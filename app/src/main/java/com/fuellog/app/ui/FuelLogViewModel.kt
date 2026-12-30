@@ -10,6 +10,7 @@ import com.fuellog.app.data.model.CarDocument
 import com.fuellog.app.data.model.ExpenseCategory
 import com.fuellog.app.data.model.ExpenseEntry
 import com.fuellog.app.data.model.FuelEntry
+import com.fuellog.app.data.model.FuelType
 import com.fuellog.app.data.model.ReminderEntry
 import com.fuellog.app.data.model.Vehicle
 import com.fuellog.app.data.repository.FuelLogRepository
@@ -550,6 +551,7 @@ class FuelLogViewModel(
     val lastTripMinutes = preferences.lastTripMinutes
     val easyPassBalanceThb = preferences.easyPassBalanceThb
     val easyPassLowAlertThb = preferences.easyPassLowAlertThb
+    val promptPayId = preferences.promptPayId
 
     fun setCarBluetoothDevice(address: String?, name: String?) {
         viewModelScope.launch { preferences.setCarBluetoothDevice(address, name) }
@@ -557,6 +559,36 @@ class FuelLogViewModel(
 
     fun setBluetoothAutoLogEnabled(enabled: Boolean) {
         viewModelScope.launch { preferences.setBluetoothAutoLogEnabled(enabled) }
+    }
+
+    fun setPromptPayId(id: String) {
+        viewModelScope.launch { preferences.setPromptPayId(id) }
+    }
+
+    fun saveEvLiveChargeLog(kwh: Double, totalCostThb: Double, startSoc: Int, endSoc: Int) {
+        val state = uiState.value
+        val vehicle = state.activeVehicle ?: return
+        if (kwh <= 0.0) return
+        viewModelScope.launch {
+            val unitPrice = if (kwh > 0.0) (totalCostThb / kwh).coerceAtLeast(0.01) else 7.5
+            repository.saveFuelEntry(
+                FuelEntry(
+                    vehicleId = vehicle.id,
+                    timestamp = System.currentTimeMillis(),
+                    odometerKm = state.lifetimeLatestOdometerKm,
+                    liters = kwh,
+                    pricePerLiter = unitPrice,
+                    totalCost = totalCostThb,
+                    fuelType = FuelType.EV,
+                    isFullTank = endSoc >= 80,
+                    stationName = "EV Live Charge",
+                    notes = "⚡ Live EV Charge ($startSoc% → $endSoc%)",
+                    chargeType = "DC",
+                    socStartPercent = startSoc,
+                    socEndPercent = endSoc
+                )
+            )
+        }
     }
 
     fun topUpEasyPass(amountThb: Double) {
