@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
@@ -30,8 +32,6 @@ import androidx.compose.material.icons.filled.TireRepair
 import androidx.compose.material.icons.filled.Toll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -218,8 +218,10 @@ fun ConfirmDeleteDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
+    val isDark = isGlassDarkTheme()
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = if (isDark) Color(0xFA131C2B) else Color(0xFAFFFFFF),
         title = { Text(title, fontWeight = FontWeight.Bold) },
         text = { Text(message) },
         confirmButton = {
@@ -245,10 +247,15 @@ fun VehicleSwitcherSheet(
     onDismiss: () -> Unit
 ) {
     val strings = LocalStrings.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val isDark = isGlassDarkTheme()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = if (isDark) Color(0xFA131C2B) else Color(0xFAFFFFFF)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
             Text(

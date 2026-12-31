@@ -142,7 +142,7 @@ fun ToolsHubDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IosGlassPill(shape = RoundedCornerShape(50), onClick = onDismiss) {
+                    IosGlassPill(shape = RoundedCornerShape(50)) {
                         IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
                             Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                         }

@@ -3,6 +3,7 @@ package com.fuellog.app.ui
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
@@ -95,8 +97,8 @@ private enum class MainTab(val icon: ImageVector) {
 @Composable
 fun FuelLogApp(
     viewModel: FuelLogViewModel,
-    openAddFuelOnLaunch: Boolean = false,
-    openCarModeOnLaunch: Boolean = false
+    openAddFuelTrigger: Int = 0,
+    openCarModeTrigger: Int = 0
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val carBtAddress by viewModel.carBluetoothAddress.collectAsStateWithLifecycle(initialValue = null)
@@ -116,7 +118,7 @@ fun FuelLogApp(
     var showVehicleSwitcher by remember { mutableStateOf(false) }
     var showFabAddMenu by remember { mutableStateOf(false) }
 
-    var showFuelDialog by remember { mutableStateOf(openAddFuelOnLaunch) }
+    var showFuelDialog by remember { mutableStateOf(false) }
     var editingFuelEntry by remember { mutableStateOf<FuelEntry?>(null) }
     var obdPrefillOdometerKm by remember { mutableStateOf<Double?>(null) }
 
@@ -134,10 +136,22 @@ fun FuelLogApp(
     var showTripCalculatorDialog by remember { mutableStateOf(false) }
     var showGloveboxDialog by remember { mutableStateOf(false) }
     var showFuelHistoryMapDialog by remember { mutableStateOf(false) }
-    var showCarModeDialog by remember { mutableStateOf(openCarModeOnLaunch) }
+    var showCarModeDialog by remember { mutableStateOf(false) }
     var showObd2ScannerDialog by remember { mutableStateOf(false) }
     var showAskCarAiDialog by remember { mutableStateOf(false) }
     var showExpenseClaimDialog by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(openAddFuelTrigger) {
+        if (openAddFuelTrigger > 0) {
+            editingFuelEntry = null
+            showFuelDialog = true
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(openCarModeTrigger) {
+        if (openCarModeTrigger > 0) {
+            showCarModeDialog = true
+        }
+    }
     var showEvChargerMapDialog by remember { mutableStateOf(false) }
     var showThaiHubDialog by remember { mutableStateOf(false) }
     var showEcoWrappedDialog by remember { mutableStateOf(false) }
@@ -413,6 +427,25 @@ fun FuelLogApp(
         }
     }
 
+    // Sync system status bar & navigation bar icon contrast when user switches Light/Dark theme inside app
+    androidx.compose.runtime.LaunchedEffect(isDarkTheme) {
+        val activity = context as? androidx.activity.ComponentActivity ?: return@LaunchedEffect
+        val barStyle = if (isDarkTheme) {
+            androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            androidx.activity.SystemBarStyle.light(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        }
+        activity.enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+    }
+
+    // Press Back on any secondary tab to return to Dashboard before exiting the app
+    androidx.activity.compose.BackHandler(enabled = currentTab != MainTab.DASHBOARD) {
+        currentTab = MainTab.DASHBOARD
+    }
+
     FuelLogTheme(darkTheme = isDarkTheme) {
         com.fuellog.app.ui.components.IosGlassBackdrop(isDark = isDarkTheme) {
             if (state.appLockEnabled && !isAppUnlocked) {
@@ -471,7 +504,8 @@ fun FuelLogApp(
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 124.dp)
                                         )
                                         Icon(
                                             imageVector = Icons.Filled.KeyboardArrowDown,
@@ -533,11 +567,9 @@ fun FuelLogApp(
                                         MainTab.REMINDERS -> strings.navReminders
                                         MainTab.VEHICLES -> strings.navVehicles
                                     }
-                                    val activeBubbleColor = if (isDarkTheme) {
-                                        Color(0xFF0A84FF).copy(alpha = 0.24f)
-                                    } else {
-                                        Color(0xFF007AFF).copy(alpha = 0.14f)
-                                    }
+                                    val activeBubbleColor = MaterialTheme.colorScheme.primary.copy(
+                                        alpha = if (isDarkTheme) 0.22f else 0.12f
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -565,7 +597,7 @@ fun FuelLogApp(
                                                 BadgedBox(
                                                     badge = {
                                                         Badge(
-                                                            containerColor = Color(0xFFFF3B30),
+                                                            containerColor = MaterialTheme.colorScheme.error,
                                                             contentColor = Color.White
                                                         ) {
                                                             Text(state.urgentReminderCount.toString())

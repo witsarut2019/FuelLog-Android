@@ -217,8 +217,10 @@ private fun OdometerConfirmAlertDialog(
     onGoBack: () -> Unit,
     onSaveAnyway: () -> Unit
 ) {
+    val isDark = com.fuellog.app.ui.components.isGlassDarkTheme()
     AlertDialog(
         onDismissRequest = onGoBack,
+        containerColor = if (isDark) Color(0xFA131C2B) else Color(0xFAFFFFFF),
         icon = {
             Icon(
                 imageVector = Icons.Filled.Warning,

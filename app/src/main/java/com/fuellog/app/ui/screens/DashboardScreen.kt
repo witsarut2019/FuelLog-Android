@@ -33,8 +33,6 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Route
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,7 +57,6 @@ import com.fuellog.app.domain.ComputedFuelLog
 import com.fuellog.app.domain.PeriodFilter
 import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.domain.VehicleSummary
-import com.fuellog.app.ui.components.AddEntryDropdownBar
 import com.fuellog.app.ui.components.AddEntryOption
 import com.fuellog.app.ui.components.RealCarMotionStage
 import com.fuellog.app.ui.components.CostBreakdownDonutCard
@@ -606,9 +602,9 @@ fun DashboardScreen(
 
                         Text(
                             text = strings.formatCurrency(savedBaht),
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF065F46)
+                            color = MaterialTheme.colorScheme.tertiary
                         )
 
                         Text(
@@ -681,7 +677,7 @@ fun DashboardScreen(
                                 )
                                 Text(
                                     text = strings.formatCurrency(cat.totalAmount),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -761,14 +757,14 @@ fun DashboardScreen(
                                             val unitV = if (entry.fuelType.isElectric) "kWh" else strings.unitLiter
                                             Text(
                                                 text = "${strings.formatDate(entry.timestamp)} • ${strings.formatDecimal(entry.liters, 2)} $unitV",
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text(
                                                 text = strings.formatCurrency(entry.totalCost),
-                                                style = MaterialTheme.typography.bodyMedium,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                                 fontWeight = FontWeight.Bold
                                             )
                                             item.log.kmPerLiter?.let { kmL ->
@@ -777,7 +773,7 @@ fun DashboardScreen(
                                                 } else strings.unitKmPerLiter
                                                 Text(
                                                     text = "${strings.formatDecimal(kmL, 1)} $effU",
-                                                    style = MaterialTheme.typography.labelSmall,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                                     color = MaterialTheme.colorScheme.primary,
                                                     fontWeight = FontWeight.SemiBold
                                                 )
@@ -812,13 +808,13 @@ fun DashboardScreen(
                                             )
                                             Text(
                                                 text = "${strings.formatDate(entry.timestamp)} • ${strings.categoryLabel(entry.category)}",
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         Text(
                                             text = strings.formatCurrency(entry.amount),
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -836,52 +832,6 @@ fun DashboardScreen(
             }
         }
 
-        item { Spacer(Modifier.height(76.dp)) }
-    }
-}
-
-@Composable
-private fun MinimalActionButton(
-    icon: ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(tint.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(15.dp)
-                )
-            }
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        item { Spacer(Modifier.height(96.dp)) }
     }
 }

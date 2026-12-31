@@ -62,8 +62,10 @@ fun MonthlyBudgetCard(
         var budgetText by remember(monthlyBudgetThb) {
             mutableStateOf(monthlyBudgetThb?.let { it.roundToInt().toString() } ?: "")
         }
+        val isDark = isGlassDarkTheme()
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
+            containerColor = if (isDark) Color(0xFA131C2B) else Color(0xFAFFFFFF),
             title = {
                 Text(
                     text = if (isTh) "ตั้งงบประมาณรถรายเดือน" else "Monthly Car Budget",
@@ -163,7 +165,7 @@ fun MonthlyBudgetCard(
                     } else {
                         "Spent ${strings.formatCurrency(currentMonthSpend)} this month • Tap to set budget"
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
@@ -188,7 +190,7 @@ fun MonthlyBudgetCard(
                 ) {
                     Text(
                         text = "${strings.formatCurrency(currentMonthSpend)} / ${strings.formatCurrency(monthlyBudgetThb)}",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -198,7 +200,7 @@ fun MonthlyBudgetCard(
                     ) {
                         Text(
                             text = statusLabel,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
                             color = barColor,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
