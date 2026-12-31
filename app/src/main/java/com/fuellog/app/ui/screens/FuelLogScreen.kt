@@ -1,7 +1,6 @@
 package com.fuellog.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,13 +19,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,6 +52,7 @@ import com.fuellog.app.domain.VehicleSummary
 import com.fuellog.app.ui.components.ConfirmDeleteDialog
 import com.fuellog.app.ui.components.EmptyVehicleState
 import com.fuellog.app.ui.components.FuelStationBadge
+import com.fuellog.app.ui.components.IosGlassCard
 import com.fuellog.app.ui.components.PeriodFilterBar
 import com.fuellog.app.ui.i18n.LocalStrings
 
@@ -142,7 +143,7 @@ fun FuelLogScreen(
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Filled.Search,
+                            imageVector = Icons.Filled.Search,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -151,7 +152,7 @@ fun FuelLogScreen(
                         {
                             IconButton(onClick = { searchQuery = "" }) {
                                 Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Filled.Close,
+                                    imageVector = Icons.Filled.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -234,43 +235,42 @@ fun FuelLogScreen(
                 }
             }
         } else {
-            // Compact Summary Header
+            // Compact Enterprise Glass Summary Header
             item {
                 val isEvList = displayedFuelLogs.isNotEmpty() && displayedFuelLogs.all { it.entry.fuelType.isElectric }
-                val isTh = strings.language == com.fuellog.app.data.local.AppLanguage.TH
                 val effUnit = if (isEvList) (if (isTh) "กม./kWh" else "km/kWh") else strings.unitKmPerLiter
                 val volUnit = if (isEvList) "kWh" else strings.unitLiter
 
-                Card(
+                IosGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 2.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
                             Text(
                                 text = strings.avgConsumption,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = summary.avgKmPerLiter?.let {
                                     "${strings.formatDecimal(it, 2)} $effUnit"
                                 } ?: "—",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.primary
                             )
                             if (isEvList && summary.avgLitersPer100Km != null) {
                                 Text(
                                     text = "${strings.formatDecimal(summary.avgLitersPer100Km, 1)} kWh/100${if (isTh) "กม." else "km"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -278,26 +278,26 @@ fun FuelLogScreen(
                             Text(
                                 text = if (isEvList) (if (isTh) "พลังงานรวม" else "Total Energy") else strings.totalFuelUsed,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = "${strings.formatDecimal(summary.totalLiters, 1)} $volUnit",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
                                 text = if (isEvList) (if (isTh) "ค่าชาร์จรวม" else "Charge Spend") else strings.fuelSpend,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = strings.formatCurrency(summary.totalFuelCost),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -313,7 +313,7 @@ fun FuelLogScreen(
             }
         }
 
-        item { Spacer(Modifier.height(72.dp)) }
+        item { Spacer(Modifier.height(96.dp)) }
     }
 }
 
@@ -328,13 +328,11 @@ private fun FuelLogCard(
     val isEv = entry.fuelType.isElectric
     val unitVol = if (isEv) "kWh" else strings.unitLiter
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    IosGlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 2.dp,
+        onClick = onClick
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -393,7 +391,7 @@ private fun FuelLogCard(
                         }
                     }
                     val socText = if (isEv && entry.socStartPercent != null && entry.socEndPercent != null) {
-                        " • 🔋 ${entry.socStartPercent}% → ${entry.socEndPercent}%"
+                        " • SoC ${entry.socStartPercent}% → ${entry.socEndPercent}%"
                     } else ""
                     Spacer(Modifier.height(3.dp))
                     Row(
@@ -403,7 +401,7 @@ private fun FuelLogCard(
                         com.fuellog.app.ui.components.ThaiFuelGradeBadge(fuelType = entry.fuelType)
                         Text(
                             text = "${strings.formatDate(entry.timestamp)}$socText",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1
                         )
@@ -413,13 +411,13 @@ private fun FuelLogCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = strings.formatCurrency(entry.totalCost),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = "${strings.formatDecimal(entry.liters, 2)} $unitVol × ${strings.formatDecimal(entry.pricePerLiter, 2)}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -431,7 +429,7 @@ private fun FuelLogCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -446,13 +444,13 @@ private fun FuelLogCard(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = strings.formatOdometer(entry.odometerKm),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold
                     )
                     computed.deltaKmFromPrev?.let { delta ->
                         Text(
                             text = " (+${strings.formatDecimal(delta, 0)} ${strings.unitKm})",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -466,14 +464,14 @@ private fun FuelLogCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "${strings.formatDecimal(computed.kmPerLiter, 2)} $effUnit",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             computed.costPerKm?.let { cpk ->
                                 Text(
                                     text = " • ${strings.formatDecimal(cpk, 2)} ${strings.unitPerKm}",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -538,13 +536,24 @@ private fun FuelLogCard(
                                     )
                                 }
                         ) {
-                            Text(
-                                text = if (isTh) "📍 แผนที่" else "📍 Map",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Place,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = if (isTh) "แผนที่" else "Map",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                     if (hasReceipt) {
@@ -555,13 +564,24 @@ private fun FuelLogCard(
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { showReceiptViewer = true }
                         ) {
-                            Text(
-                                text = if (isTh) "🧾 สลิป" else "🧾 Slip",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = if (isTh) "ใบเสร็จ" else "Receipt",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
                         }
                     }
                     if (entry.notes.isNotBlank()) {

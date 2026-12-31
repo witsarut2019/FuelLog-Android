@@ -131,6 +131,7 @@ fun EcoWrappedDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        com.fuellog.app.ui.theme.FuelLogTheme(darkTheme = true) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = Color(0xFF0B1120),
@@ -190,8 +191,8 @@ fun EcoWrappedDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val tabs = listOf(
-                        if (isTh) "🏆 Eco & Wrapped" else "🏆 Eco & Wrapped",
-                        if (isTh) "⚡ Live EV Charge" else "⚡ Live EV Charge"
+                        if (isTh) "Eco & Wrapped" else "Eco & Wrapped",
+                        if (isTh) "Live EV Charge" else "Live EV Charge"
                     )
                     tabs.forEachIndexed { idx, label ->
                         val active = selectedTab == idx
@@ -585,6 +586,7 @@ fun EcoWrappedDialog(
                     }
                 }
             }
+        }
         }
     }
 }

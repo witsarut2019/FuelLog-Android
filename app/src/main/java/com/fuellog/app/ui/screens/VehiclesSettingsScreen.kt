@@ -1,6 +1,7 @@
 package com.fuellog.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,23 +22,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.fuellog.app.data.local.AppLanguage
 import com.fuellog.app.data.model.Vehicle
 import com.fuellog.app.ui.components.ConfirmDeleteDialog
+import com.fuellog.app.ui.components.IosGlassCard
 import com.fuellog.app.ui.i18n.LocalStrings
 
 @Composable
@@ -143,10 +143,10 @@ fun VehiclesSettingsScreen(
 
         if (vehicles.isEmpty()) {
             item {
-                Card(
+                IosGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 2.dp
                 ) {
                     Text(
                         text = strings.noVehicleTitle,
@@ -159,23 +159,30 @@ fun VehiclesSettingsScreen(
         } else {
             items(vehicles, key = { it.id }) { vehicle ->
                 val isActive = vehicle.id == activeVehicleId
-                Card(
+                IosGlassCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onSelectVehicle(vehicle.id) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isActive) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        }
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        .then(
+                            if (isActive) {
+                                Modifier.border(
+                                    width = 1.4.dp,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(18.dp)
+                                )
+                            } else Modifier
+                        ),
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 2.dp,
+                    onClick = { onSelectVehicle(vehicle.id) }
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (isActive) {
+                                    Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                                } else Modifier
+                            )
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -251,10 +258,10 @@ fun VehiclesSettingsScreen(
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
-            Card(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -307,15 +314,15 @@ fun VehiclesSettingsScreen(
         // App Theme (System / Light / Dark)
         item {
             val isTh = currentLanguage == AppLanguage.TH
-            Card(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = androidx.compose.material.icons.Icons.Filled.DarkMode,
+                            icon = Icons.Filled.DarkMode,
                             bgColor = MaterialTheme.colorScheme.secondaryContainer,
                             iconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             size = 38.dp
@@ -363,10 +370,10 @@ fun VehiclesSettingsScreen(
         // Biometric / Device PIN App Lock
         item {
             val isTh = currentLanguage == AppLanguage.TH
-            Card(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -375,7 +382,7 @@ fun VehiclesSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     com.fuellog.app.ui.components.MenuIconBadge(
-                        icon = androidx.compose.material.icons.Icons.Filled.Fingerprint,
+                        icon = Icons.Filled.Fingerprint,
                         bgColor = MaterialTheme.colorScheme.primaryContainer,
                         iconColor = MaterialTheme.colorScheme.primary,
                         size = 40.dp
@@ -404,10 +411,10 @@ fun VehiclesSettingsScreen(
         // Auto Fuel Price Change Alert (Tomorrow Up/Down)
         item {
             val isTh = currentLanguage == AppLanguage.TH
-            Card(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -415,9 +422,9 @@ fun VehiclesSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = androidx.compose.material.icons.Icons.Filled.NotificationsActive,
-                            bgColor = Color(0xFFFF9500).copy(alpha = 0.16f),
-                            iconColor = Color(0xFFFF9500),
+                            icon = Icons.Filled.NotificationsActive,
+                            bgColor = Color(0xFFD97706).copy(alpha = 0.14f),
+                            iconColor = Color(0xFFD97706),
                             size = 40.dp
                         )
                         Spacer(Modifier.width(12.dp))
@@ -438,14 +445,20 @@ fun VehiclesSettingsScreen(
                             onCheckedChange = onTogglePriceAlert
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = onTestPriceAlert,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        Icon(
+                            imageVector = Icons.Filled.NotificationsActive,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = if (isTh) "🔔 เช็กราคาพรุ่งนี้ & ทดสอบแจ้งเตือนตอนนี้" else "🔔 Check Tomorrow's Price Now",
+                            text = if (isTh) "เช็กราคาพรุ่งนี้ & ทดสอบแจ้งเตือนตอนนี้" else "Check Tomorrow's Price Now",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -463,23 +476,23 @@ fun VehiclesSettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isTh) "☁️ สำรองข้อมูล Cloud Drive & PDF" else "☁️ Cloud Drive Backup & PDF",
+                    text = if (isTh) "สำรองข้อมูล Cloud Drive & PDF" else "Cloud Drive Backup & PDF",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 lastBackupMillis?.let { ts ->
                     Text(
                         text = (if (isTh) "ล่าสุด " else "Last ") + strings.formatDate(ts),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Card(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -494,8 +507,8 @@ fun VehiclesSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = androidx.compose.material.icons.Icons.Filled.PictureAsPdf,
-                            bgColor = Color(0xFFFEE2E2),
+                            icon = Icons.Filled.PictureAsPdf,
+                            bgColor = Color(0xFFDC2626).copy(alpha = 0.12f),
                             iconColor = Color(0xFFDC2626),
                             size = 40.dp
                         )
@@ -524,9 +537,9 @@ fun VehiclesSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = androidx.compose.material.icons.Icons.Filled.CloudUpload,
-                            bgColor = Color(0xFFE0F2FE),
-                            iconColor = Color(0xFF007AFF),
+                            icon = Icons.Filled.CloudUpload,
+                            bgColor = Color(0xFF0284C7).copy(alpha = 0.12f),
+                            iconColor = Color(0xFF0284C7),
                             size = 40.dp
                         )
                         Spacer(Modifier.width(12.dp))
@@ -554,8 +567,8 @@ fun VehiclesSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = androidx.compose.material.icons.Icons.Filled.Share,
-                            bgColor = Color(0xFFEDE9FE),
+                            icon = Icons.Filled.Share,
+                            bgColor = Color(0xFF6D28D9).copy(alpha = 0.12f),
                             iconColor = Color(0xFF6D28D9),
                             size = 40.dp
                         )
@@ -584,8 +597,8 @@ fun VehiclesSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         com.fuellog.app.ui.components.MenuIconBadge(
-                            icon = androidx.compose.material.icons.Icons.Filled.CloudDownload,
-                            bgColor = Color(0xFFDCFCE7),
+                            icon = Icons.Filled.CloudDownload,
+                            bgColor = Color(0xFF15803D).copy(alpha = 0.12f),
                             iconColor = Color(0xFF15803D),
                             size = 40.dp
                         )
@@ -616,10 +629,10 @@ fun VehiclesSettingsScreen(
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
-            Card(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -696,10 +709,10 @@ fun VehiclesSettingsScreen(
                 fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
-            Card(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 2.dp
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -767,6 +780,6 @@ fun VehiclesSettingsScreen(
             }
         }
 
-        item { Spacer(Modifier.height(32.dp)) }
+        item { Spacer(Modifier.height(96.dp)) }
     }
 }

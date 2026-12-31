@@ -23,9 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +50,7 @@ import com.fuellog.app.domain.PeriodMode
 import com.fuellog.app.ui.components.ConfirmDeleteDialog
 import com.fuellog.app.ui.components.EmptyVehicleState
 import com.fuellog.app.ui.components.ExpenseItemBadge
+import com.fuellog.app.ui.components.IosGlassCard
 import com.fuellog.app.ui.components.PeriodFilterBar
 import com.fuellog.app.ui.components.categoryIcon
 import com.fuellog.app.ui.i18n.LocalStrings
@@ -134,7 +134,7 @@ fun ExpensesScreen(
             },
             leadingIcon = {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Filled.Search,
+                    imageVector = Icons.Filled.Search,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -143,7 +143,7 @@ fun ExpensesScreen(
                 {
                     IconButton(onClick = { searchQuery = "" }) {
                         Icon(
-                            imageVector = androidx.compose.material.icons.Icons.Filled.Close,
+                            imageVector = Icons.Filled.Close,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -233,17 +233,17 @@ fun ExpensesScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Total Card
+            // Total Enterprise Glass Card
             item {
-                Card(
+                IosGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    shape = RoundedCornerShape(18.dp),
+                    shadowElevation = 2.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -251,19 +251,19 @@ fun ExpensesScreen(
                             Text(
                                 text = selectedCategory?.let { strings.categoryLabel(it) } ?: strings.otherExpenses,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = "${displayedExpenses.size} ${strings.expensesCount}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         Text(
                             text = strings.formatCurrency(filteredTotal),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -277,7 +277,7 @@ fun ExpensesScreen(
                 )
             }
 
-            item { Spacer(Modifier.height(72.dp)) }
+            item { Spacer(Modifier.height(96.dp)) }
         }
     }
 }
@@ -290,13 +290,11 @@ private fun ExpenseCard(
 ) {
     val strings = LocalStrings.current
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    IosGlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 2.dp,
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier
@@ -331,7 +329,7 @@ private fun ExpenseCard(
                 ).joinToString(" • ")
                 Text(
                     text = meta,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (entry.notes.isNotBlank()) {
@@ -374,13 +372,24 @@ private fun ExpenseCard(
                                         )
                                     }
                             ) {
-                                Text(
-                                    text = if (isTh) "📍 แผนที่" else "📍 Map",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Place,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = if (isTh) "แผนที่" else "Map",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                         if (hasReceipt) {
@@ -391,13 +400,24 @@ private fun ExpenseCard(
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable { showReceiptViewer = true }
                             ) {
-                                Text(
-                                    text = if (isTh) "🧾 สลิป" else "🧾 Slip",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = if (isTh) "ใบเสร็จ" else "Receipt",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
                             }
                         }
                     }
@@ -406,7 +426,7 @@ private fun ExpenseCard(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = strings.formatCurrency(entry.amount),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )

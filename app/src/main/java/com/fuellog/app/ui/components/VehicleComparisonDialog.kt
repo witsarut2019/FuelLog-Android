@@ -64,12 +64,11 @@ fun VehicleComparisonDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.background
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(

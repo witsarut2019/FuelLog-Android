@@ -64,11 +64,12 @@ fun AddEntryDropdownMenu(
     val strings = LocalStrings.current
     val isTh = strings.language == AppLanguage.TH
 
+    val isDark = isGlassDarkTheme()
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         shape = RoundedCornerShape(18.dp),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = if (isDark) Color(0xFA131C2B) else Color(0xFAFFFFFF)
     ) {
         // 1. Fuel
         DropdownMenuItem(

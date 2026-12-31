@@ -93,12 +93,11 @@ fun FuelHistoryMapDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -145,9 +144,9 @@ fun FuelHistoryMapDialog(
                         val u = if (cheapest.fuelType.isElectric) "฿/kWh" else "฿/ล."
                         Text(
                             text = if (isTh) {
-                                String.format(Locale.US, "🏆 ถูกสุดที่เคยเติม: %s (%.2f %s)", cheapest.stationName.ifBlank { "-" }, cheapest.pricePerLiter, u)
+                                String.format(Locale.US, "ถูกสุดที่เคยเติม: %s (%.2f %s)", cheapest.stationName.ifBlank { "-" }, cheapest.pricePerLiter, u)
                             } else {
-                                String.format(Locale.US, "🏆 Best price: %s (%.2f %s)", cheapest.stationName.ifBlank { "-" }, cheapest.pricePerLiter, u)
+                                String.format(Locale.US, "Best price: %s (%.2f %s)", cheapest.stationName.ifBlank { "-" }, cheapest.pricePerLiter, u)
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,

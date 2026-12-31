@@ -123,11 +123,13 @@ fun PeriodFilterBar(
         }
 
         if (periodFilter.mode == PeriodMode.MONTHLY || periodFilter.mode == PeriodMode.YEARLY) {
+            val isDark = isGlassDarkTheme()
+            val menuBg = if (isDark) androidx.compose.ui.graphics.Color(0xFA131C2B) else androidx.compose.ui.graphics.Color(0xFAFFFFFF)
             Spacer(Modifier.height(8.dp))
-            Surface(
+            IosGlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = 2.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -187,7 +189,8 @@ fun PeriodFilterBar(
                                 DropdownMenu(
                                     expanded = showMonthDropdown,
                                     onDismissRequest = { showMonthDropdown = false },
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = RoundedCornerShape(14.dp),
+                                    containerColor = menuBg
                                 ) {
                                     monthNames.forEachIndexed { idx, monthLabel ->
                                         val isSelected = idx == periodFilter.month
@@ -263,7 +266,8 @@ fun PeriodFilterBar(
                             DropdownMenu(
                                 expanded = showYearDropdown,
                                 onDismissRequest = { showYearDropdown = false },
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RoundedCornerShape(14.dp),
+                                containerColor = menuBg
                             ) {
                                 yearList.forEach { yr ->
                                     val isSelected = yr == periodFilter.year

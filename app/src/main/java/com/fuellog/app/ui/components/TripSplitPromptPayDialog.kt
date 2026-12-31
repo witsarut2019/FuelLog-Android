@@ -89,12 +89,12 @@ fun TripSplitPromptPayDialog(
         val list = mutableListOf<SplittableBill>()
         fuelEntries.take(8).forEach { f ->
             val st = f.stationName.ifBlank { if (isTh) "เติมน้ำมัน" else "Fuel" }
-            list += SplittableBill("f_${f.id}", "⛽ $st", f.totalCost, f.timestamp)
+            list += SplittableBill("f_${f.id}", st, f.totalCost, f.timestamp)
         }
         expenses.filter { it.category in setOf(ExpenseCategory.TOLL, ExpenseCategory.PARKING) }
             .take(8)
             .forEach { e ->
-                list += SplittableBill("e_${e.id}", "🛣️ ${e.title}", e.amount, e.timestamp)
+                list += SplittableBill("e_${e.id}", e.title, e.amount, e.timestamp)
             }
         list.sortedByDescending { it.timestamp }.take(12)
     }
@@ -125,9 +125,8 @@ fun TripSplitPromptPayDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp)

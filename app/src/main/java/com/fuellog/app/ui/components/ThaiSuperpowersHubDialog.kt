@@ -105,9 +105,8 @@ fun ThaiSuperpowersHubDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp)
@@ -125,7 +124,7 @@ fun ThaiSuperpowersHubDialog(
                 ) {
                     Column {
                         Text(
-                            text = if (isTh) "🇹🇭 ศูนย์รวมฟีเจอร์คนใช้รถในไทย" else "🇹🇭 Thailand Driver Hub",
+                            text = if (isTh) "ศูนย์รวมฟีเจอร์คนใช้รถในไทย" else "Thailand Driver Hub",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -150,9 +149,9 @@ fun ThaiSuperpowersHubDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val tabs = listOf(
-                        if (isTh) "🛣️ Easy Pass" else "🛣️ Toll Pass",
-                        if (isTh) "⛽ พรุ่งนี้ขึ้น/ลง" else "⛽ Price Alert",
-                        if (isTh) "📘 คู่มือรถ" else "📘 Service Book"
+                        if (isTh) "Easy Pass" else "Toll Pass",
+                        if (isTh) "น้ำมันพรุ่งนี้" else "Price Alert",
+                        if (isTh) "คู่มือรถ" else "Service Book"
                     )
                     tabs.forEachIndexed { idx, label ->
                         val active = selectedTab == idx

@@ -3,7 +3,6 @@ package com.fuellog.app.ui.components
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,12 +75,11 @@ fun ThaiFuelPricesDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
                 Row(
@@ -201,13 +199,13 @@ fun ThaiFuelPricesDialog(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = String.format(Locale.US, "%.2f", item.priceToday),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = String.format(Locale.US, "%.2f", item.priceTomorrow),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
                                     color = if (item.diffTomorrow < -0.001) Color(0xFF16A34A)
                                     else if (item.diffTomorrow > 0.001) Color(0xFFDC2626)
@@ -226,7 +224,7 @@ fun ThaiFuelPricesDialog(
                                     ) {
                                         Text(
                                             text = diffText,
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                             fontWeight = FontWeight.Bold,
                                             color = diffColor
                                         )
@@ -273,13 +271,11 @@ fun LiveFuelPriceTicker(
 
     val itemsList = board?.items.orEmpty()
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface
+    IosGlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 2.dp,
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier
@@ -365,7 +361,7 @@ fun LiveFuelPriceTicker(
                             }
                             Text(
                                 text = String.format(Locale.US, "฿%.2f", item.priceToday),
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
@@ -377,7 +373,7 @@ fun LiveFuelPriceTicker(
                                     } else {
                                         String.format(Locale.US, "▼%.2f", item.diffTomorrow)
                                     },
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
                                     color = diffColor,
                                     maxLines = 1

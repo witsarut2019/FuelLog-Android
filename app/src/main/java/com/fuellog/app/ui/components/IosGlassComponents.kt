@@ -205,3 +205,47 @@ fun IosGlassPill(
         content = content
     )
 }
+
+/**
+ * High-opacity (98%) Enterprise Liquid Glass Modal surface for Dialogs & Popups.
+ * Eliminates background text bleed-through while preserving specular glass rim & elevation.
+ */
+@Composable
+fun IosGlassModalCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    shadowElevation: Dp = 14.dp,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val isDark = isGlassDarkTheme()
+    val modalFill = if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF131C2B).copy(alpha = 0.98f),
+                Color(0xFF0D1420).copy(alpha = 0.98f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFFFFFFF).copy(alpha = 0.98f),
+                Color(0xFFF6F9FC).copy(alpha = 0.98f)
+            )
+        )
+    }
+    val shadowColor = if (isDark) Color.Black.copy(alpha = 0.65f) else Color(0xFF0F172A).copy(alpha = 0.16f)
+
+    Box(
+        modifier = modifier
+            .shadow(
+                elevation = shadowElevation,
+                shape = shape,
+                ambientColor = shadowColor,
+                spotColor = shadowColor
+            )
+            .clip(shape)
+            .background(modalFill)
+            .border(width = 0.9.dp, brush = iosGlassRimBrush(isDark), shape = shape),
+        content = content
+    )
+}

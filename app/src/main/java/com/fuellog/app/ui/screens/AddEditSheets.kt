@@ -19,10 +19,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -67,6 +70,7 @@ import com.fuellog.app.data.model.Vehicle
 import com.fuellog.app.domain.OdometerIssueSeverity
 import com.fuellog.app.domain.OdometerValidationIssue
 import com.fuellog.app.domain.OdometerValidator
+import com.fuellog.app.ui.components.IosGlassModalCard
 import com.fuellog.app.ui.components.LocationPickerDialog
 import com.fuellog.app.ui.components.VehicleColorPalette
 import com.fuellog.app.ui.components.categoryIcon
@@ -123,12 +127,23 @@ private fun LocationPickerRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = String.format(Locale.US, "📍 %.5f, %.5f", latitude, longitude),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Place,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = String.format(Locale.US, "%.5f, %.5f", latitude, longitude),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
                     IconButton(onClick = onClearLocation, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = Icons.Filled.Close,
@@ -356,12 +371,11 @@ fun FuelEntryDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -617,12 +631,23 @@ fun FuelEntryDialog(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = if (isTh) "⚡ ข้อมูลการชาร์จ EV" else "⚡ EV Charging Details",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0284C7)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Bolt,
+                                    contentDescription = null,
+                                    tint = Color(0xFF0284C7),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (isTh) "ข้อมูลการชาร์จ EV" else "EV Charging Details",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0284C7)
+                                )
+                            }
 
                             // Charge Mode Chips
                             val chargeModes = remember(isTh) {
@@ -780,8 +805,14 @@ fun FuelEntryDialog(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        Icon(
+                            imageVector = Icons.Filled.LocalGasStation,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = if (isTh) "⛽ ดึงราคาน้ำมันวันนี้ (${strings.fuelTypeLabel(fuelType)})" else "⛽ Fill Today's Price (${strings.fuelTypeLabel(fuelType)})",
+                            text = if (isTh) "ดึงราคาน้ำมันวันนี้ (${strings.fuelTypeLabel(fuelType)})" else "Fill Today's Price (${strings.fuelTypeLabel(fuelType)})",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -982,12 +1013,11 @@ fun ExpenseEntryDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(
                 modifier = Modifier
@@ -1253,12 +1283,11 @@ fun VehicleDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(24.dp)
         ) {
             Column(
                 modifier = Modifier

@@ -88,9 +88,8 @@ fun ExpenseClaimDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp)

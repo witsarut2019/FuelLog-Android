@@ -111,9 +111,9 @@ fun ToolsHubDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        IosGlassCard(
-            shape = RoundedCornerShape(28.dp),
-            shadowElevation = 14.dp,
+        IosGlassModalCard(
+            shape = RoundedCornerShape(26.dp),
+            shadowElevation = 16.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp)

@@ -188,9 +188,8 @@ fun EvChargerMapDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp)
@@ -207,7 +206,7 @@ fun EvChargerMapDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = Color(0xFF007AFF))
+                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = Color(0xFF3B82F6))
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
@@ -237,8 +236,8 @@ fun EvChargerMapDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val tabs = listOf(
-                        if (isTh) "⚡ แผนที่จุดชาร์จ" else "⚡ Charger Map",
-                        if (isTh) "🛣️ คำนวณจุดแวะชาร์จ" else "🛣️ Route Planner"
+                        if (isTh) "แผนที่จุดชาร์จ" else "Charger Map",
+                        if (isTh) "คำนวณจุดแวะชาร์จ" else "Route Planner"
                     )
                     tabs.forEachIndexed { idx, label ->
                         val active = selectedTab == idx

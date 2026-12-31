@@ -130,6 +130,7 @@ fun Obd2ScannerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        com.fuellog.app.ui.theme.FuelLogTheme(darkTheme = true) {
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = Color(0xFF0F172A),
@@ -440,6 +441,7 @@ fun Obd2ScannerDialog(
                     }
                 }
             }
+        }
         }
     }
 }

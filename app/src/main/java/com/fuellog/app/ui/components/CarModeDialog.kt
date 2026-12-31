@@ -178,6 +178,7 @@ fun CarModeDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        com.fuellog.app.ui.theme.FuelLogTheme(darkTheme = true) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -611,22 +612,22 @@ fun CarModeDialog(
                 // Quick Settings Tile Tip
                 Text(
                     text = if (isTh) {
-                        "💡 เคล็ดลับ: เพิ่มปุ่ม \"FuelLog Car\" ในแถบ Quick Settings ของเครื่อง เพื่อเปิด Car Mode ได้ใน 1 แตะจากทุกหน้าจอ"
+                        "เคล็ดลับ: เพิ่มปุ่ม \"FuelLog Car\" ในแถบ Quick Settings ของเครื่อง เพื่อเปิด Car Mode ได้ใน 1 แตะจากทุกหน้าจอ"
                     } else {
-                        "💡 Tip: Add the \"FuelLog Car\" Quick Settings tile to launch Car Mode in 1 tap from anywhere."
+                        "Tip: Add the \"FuelLog Car\" Quick Settings tile to launch Car Mode in 1 tap from anywhere."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF64748B)
                 )
             }
         }
+        }
     }
 
     if (showBtPicker) {
         Dialog(onDismissRequest = { showBtPicker = false }) {
-            Surface(
+            IosGlassModalCard(
                 shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(

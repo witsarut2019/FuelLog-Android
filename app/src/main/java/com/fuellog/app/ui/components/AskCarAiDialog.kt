@@ -107,9 +107,8 @@ fun AskCarAiDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.background,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp)
@@ -165,8 +164,8 @@ fun AskCarAiDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val tabs = listOf(
-                        if (isTh) "🧠 วิเคราะห์ & แชต AI" else "🧠 Insights & Chat",
-                        if (isTh) "📈 พยากรณ์ 12 เดือน" else "📈 12M Forecast"
+                        if (isTh) "วิเคราะห์ & แชต AI" else "Insights & Chat",
+                        if (isTh) "พยากรณ์ 12 เดือน" else "12M Forecast"
                     )
                     tabs.forEachIndexed { idx, label ->
                         val active = selectedTab == idx

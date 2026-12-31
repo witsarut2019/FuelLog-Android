@@ -1,6 +1,5 @@
 package com.fuellog.app.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,8 +17,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,12 +64,10 @@ fun CostBreakdownDonutCard(
     val otherColor = MaterialTheme.colorScheme.secondary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
 
-    Card(
+    IosGlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
@@ -140,7 +135,7 @@ fun CostBreakdownDonutCard(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = strings.formatCurrency(grandTotal),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -174,7 +169,7 @@ fun CostBreakdownDonutCard(
                             )
                             Text(
                                 text = "${strings.formatCurrency(totalFuelCost)} ($fuelPct%)",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -196,7 +191,7 @@ fun CostBreakdownDonutCard(
                             )
                             Text(
                                 text = "${strings.formatCurrency(totalOtherExpenses)} ($otherPct%)",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -220,12 +215,10 @@ fun MonthlyConsumptionTrendCard(
         trends.filter { it.avgKmPerLiter != null }
     }
 
-    Card(
+    IosGlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -288,7 +281,7 @@ fun MonthlyConsumptionTrendCard(
                     )
                     Text(
                         text = "${strings.formatDecimal(selectedPoint.avgKmPerLiter ?: 0.0, 2)} ${strings.unitKmPerLiter}",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -296,12 +289,12 @@ fun MonthlyConsumptionTrendCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${strings.fuelSpend}: ${strings.formatCurrency(selectedPoint.totalFuelCost)}",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${strings.formatDecimal(selectedPoint.totalLiters, 1)} ${strings.unitLiter}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -330,17 +323,17 @@ fun MonthlyConsumptionTrendCard(
                 ) {
                     Text(
                         text = strings.formatDecimal(maxVal, 1),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = strings.formatDecimal((maxVal + minVal) / 2.0, 1),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = strings.formatDecimal(minVal, 1),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -495,12 +488,10 @@ fun MonthlySpendBarChartCard(
     val selected = recentTrends[safeIndex]
     val maxTotal = recentTrends.maxOf { it.totalFuelCost + it.totalOtherCost }.coerceAtLeast(1.0)
 
-    Card(
+    IosGlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
@@ -527,20 +518,20 @@ fun MonthlySpendBarChartCard(
                     )
                     Text(
                         text = strings.formatCurrency(selected.totalFuelCost + selected.totalOtherCost),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${strings.fuelSpend}: ${strings.formatCurrency(selected.totalFuelCost)}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${strings.otherExpenses}: ${strings.formatCurrency(selected.totalOtherCost)}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.secondary,
                         fontWeight = FontWeight.SemiBold
                     )
