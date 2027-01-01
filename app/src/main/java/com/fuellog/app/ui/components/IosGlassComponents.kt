@@ -133,7 +133,11 @@ fun IosGlassBackdrop(
                 center = Offset(w * 0.85f, h * 0.92f)
             )
         }
-        content()
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground
+        ) {
+            content()
+        }
     }
 }
 
@@ -161,9 +165,14 @@ fun IosGlassCard(
             .clip(shape)
             .background(iosGlassFillBrush(isDark))
             .border(width = 0.85.dp, brush = iosGlassRimBrush(isDark), shape = shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        content = content
-    )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        ) {
+            content()
+        }
+    }
 }
 
 /**
@@ -201,9 +210,14 @@ fun IosGlassPill(
             .clip(shape)
             .background(fillBrush)
             .border(width = 0.85.dp, brush = iosGlassRimBrush(isDark), shape = shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        content = content
-    )
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        ) {
+            content()
+        }
+    }
 }
 
 /**
@@ -245,7 +259,12 @@ fun IosGlassModalCard(
             )
             .clip(shape)
             .background(modalFill)
-            .border(width = 0.9.dp, brush = iosGlassRimBrush(isDark), shape = shape),
-        content = content
-    )
+            .border(width = 0.9.dp, brush = iosGlassRimBrush(isDark), shape = shape)
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface
+        ) {
+            content()
+        }
+    }
 }

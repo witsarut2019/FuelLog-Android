@@ -483,6 +483,7 @@ fun FuelLogApp(
         CompositionLocalProvider(LocalStrings provides strings) {
             Scaffold(
                 containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 topBar = {
                     TopAppBar(
                         title = {

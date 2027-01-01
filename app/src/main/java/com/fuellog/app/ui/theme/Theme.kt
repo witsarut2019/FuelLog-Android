@@ -75,7 +75,11 @@ fun FuelLogTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = FuelLogTypography,
-        content = content
-    )
+        typography = FuelLogTypography
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides colorScheme.onBackground,
+            content = content
+        )
+    }
 }
