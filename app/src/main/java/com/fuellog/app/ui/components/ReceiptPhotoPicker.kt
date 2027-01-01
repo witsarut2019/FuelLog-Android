@@ -300,7 +300,7 @@ fun ReceiptAttachmentRow(
                 shape = RoundedCornerShape(10.dp),
                 color = when {
                     isScanningOcr -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                    ocrSucceeded -> Color(0xFF10B981).copy(alpha = 0.14f)
+                    ocrSucceeded -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f)
                     else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -311,7 +311,7 @@ fun ReceiptAttachmentRow(
                     fontWeight = if (ocrSucceeded) FontWeight.SemiBold else FontWeight.Normal,
                     color = when {
                         isScanningOcr -> MaterialTheme.colorScheme.onSurfaceVariant
-                        ocrSucceeded -> Color(0xFF047857)
+                        ocrSucceeded -> MaterialTheme.colorScheme.tertiary
                         else -> MaterialTheme.colorScheme.onErrorContainer
                     },
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -405,12 +405,11 @@ fun ReceiptViewerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        IosGlassModalCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface
+            shape = RoundedCornerShape(22.dp)
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(

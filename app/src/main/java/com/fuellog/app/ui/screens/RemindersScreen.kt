@@ -743,7 +743,7 @@ private fun KanbanReminderCard(
                         if (!entry.isCompleted) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF059669).copy(alpha = 0.13f),
+                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable(onClick = onComplete)
@@ -756,14 +756,14 @@ private fun KanbanReminderCard(
                                     Icon(
                                         imageVector = Icons.Filled.CheckCircle,
                                         contentDescription = null,
-                                        tint = Color(0xFF059669),
+                                        tint = MaterialTheme.colorScheme.tertiary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = if (isTh) "ทำเสร็จแล้ว" else "Done",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF059669)
+                                        color = MaterialTheme.colorScheme.tertiary
                                     )
                                 }
                             }

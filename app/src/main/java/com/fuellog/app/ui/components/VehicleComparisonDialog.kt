@@ -158,13 +158,13 @@ fun VehicleComparisonDialog(
                                         if (isWinner) {
                                             Surface(
                                                 shape = RoundedCornerShape(999.dp),
-                                                color = Color(0xFF34C759).copy(alpha = 0.16f)
+                                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f)
                                             ) {
                                                 Text(
-                                                    text = if (isTh) "🏆 ประหยัดสุด" else "🏆 Best Cost/km",
+                                                    text = if (isTh) "ประหยัดสุด" else "Best Cost/km",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFF047857),
+                                                    color = MaterialTheme.colorScheme.tertiary,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }

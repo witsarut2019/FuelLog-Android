@@ -96,52 +96,57 @@ fun AppLockGate(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(32.dp),
+            .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        IosGlassCard(
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = 8.dp
         ) {
-            Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Fingerprint,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(44.dp)
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Fingerprint,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(42.dp)
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = if (isTh) "FuelLog ถูกล็อคไว้" else "FuelLog is Locked",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            }
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = if (isTh) "FuelLog ถูกล็อคไว้" else "FuelLog is Locked",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = if (isTh) {
-                    "ยืนยันตัวตนเพื่อเข้าถึงข้อมูลค่าใช้จ่ายรถของคุณ"
-                } else {
-                    "Authenticate to access your vehicle logs"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = { launchPrompt() },
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text(if (isTh) "ปลดล็อค" else "Unlock")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = if (isTh) {
+                        "ยืนยันตัวตนเพื่อเข้าถึงข้อมูลค่าใช้จ่ายรถของคุณ"
+                    } else {
+                        "Authenticate to access your vehicle logs"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = { launchPrompt() },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(if (isTh) "ปลดล็อค" else "Unlock")
+                }
             }
         }
     }

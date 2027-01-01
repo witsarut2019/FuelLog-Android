@@ -286,7 +286,7 @@ fun LiveFuelPriceTicker(
             // Left pinned LIVE status pill
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF10B981).copy(alpha = 0.14f)
+                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -297,13 +297,13 @@ fun LiveFuelPriceTicker(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(Color(0xFF10B981).copy(alpha = dotAlpha))
+                            .background(MaterialTheme.colorScheme.tertiary.copy(alpha = dotAlpha))
                     )
                     Text(
                         text = if (isTh) "ราคาน้ำมัน" else "LIVE FUEL",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF059669),
+                        color = MaterialTheme.colorScheme.tertiary,
                         maxLines = 1
                     )
                 }

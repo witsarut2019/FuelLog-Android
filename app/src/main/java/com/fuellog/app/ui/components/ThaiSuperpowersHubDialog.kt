@@ -223,7 +223,7 @@ fun ThaiSuperpowersHubDialog(
                                     }
                                     if (isLowBalance) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
                                             Text(
                                                 text = if (isTh) {
@@ -232,7 +232,7 @@ fun ThaiSuperpowersHubDialog(
                                                     String.format(Locale.US, "Low balance (< ฿%.0f)! Top up Easy Pass soon.", easyPassLowAlertThb)
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = Color(0xFFDC2626),
+                                                color = MaterialTheme.colorScheme.error,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -422,18 +422,18 @@ fun ThaiSuperpowersHubDialog(
                                                 serviceExpenses.sumOf { it.amount }
                                             )
                                         },
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF0F766E)
+                                        color = MaterialTheme.colorScheme.tertiary
                                     )
                                     Button(
                                         onClick = onExportServiceBookPdf,
                                         modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
                                         Text(
-                                            text = if (isTh) "📄 ส่งออกสมุดคู่มือรถ PDF (พร้อมขายต่อ)" else "📄 Export Digital Service Book PDF",
+                                            text = if (isTh) "ส่งออกสมุดคู่มือรถ PDF (พร้อมขายต่อ)" else "Export Digital Service Book PDF",
                                             fontWeight = FontWeight.Bold
                                         )
                                     }

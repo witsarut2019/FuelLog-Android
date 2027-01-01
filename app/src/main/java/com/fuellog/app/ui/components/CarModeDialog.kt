@@ -617,7 +617,7 @@ fun CarModeDialog(
                         "Tip: Add the \"FuelLog Car\" Quick Settings tile to launch Car Mode in 1 tap from anywhere."
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF64748B)
+                    color = Color(0xFF94A3B8)
                 )
             }
         }

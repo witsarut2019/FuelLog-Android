@@ -467,7 +467,7 @@ private fun ObdGaugeCard(
             Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8), maxLines = 1)
             Spacer(Modifier.height(4.dp))
             Text(value, style = MaterialTheme.typography.titleLarge, color = accent, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            Text(unit, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+            Text(unit, style = MaterialTheme.typography.labelSmall, color = Color(0xFF94A3B8))
         }
     }
 }

@@ -211,8 +211,8 @@ fun SplashOverlay(
                         brush = Brush.linearGradient(
                             colors = listOf(
                                 Color(0xFFF8FAFC),
-                                Color(0xFF10B981),
-                                Color(0xFF06B6D4)
+                                Color(0xFF60A5FA),
+                                Color(0xFF3B82F6)
                             ),
                             start = Offset(cx, apexY),
                             end = Offset(cx + r, cy + r)
@@ -229,7 +229,7 @@ fun SplashOverlay(
                         val innerR = r * 0.56f
                         drawArc(
                             brush = Brush.linearGradient(
-                                colors = listOf(Color(0xFF10B981), Color(0xFFE2F8F3)),
+                                colors = listOf(Color(0xFF3B82F6), Color(0xFFDBEAFE)),
                                 start = Offset(cx - innerR, cy),
                                 end = Offset(cx + innerR, cy - innerR)
                             ),
@@ -316,7 +316,7 @@ fun SplashOverlay(
                         .clip(RoundedCornerShape(999.dp))
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(Color(0xFF10B981), Color(0xFF06B6D4))
+                                colors = listOf(Color(0xFF3B82F6), Color(0xFF60A5FA))
                             )
                         )
                 )

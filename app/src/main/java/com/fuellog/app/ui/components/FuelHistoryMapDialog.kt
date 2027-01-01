@@ -138,7 +138,7 @@ fun FuelHistoryMapDialog(
                     Spacer(Modifier.height(8.dp))
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF34C759).copy(alpha = 0.14f),
+                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         val u = if (cheapest.fuelType.isElectric) "฿/kWh" else "฿/ล."
@@ -148,9 +148,9 @@ fun FuelHistoryMapDialog(
                             } else {
                                 String.format(Locale.US, "Best price: %s (%.2f %s)", cheapest.stationName.ifBlank { "-" }, cheapest.pricePerLiter, u)
                             },
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF047857),
+                            color = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
