@@ -19,12 +19,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.FolderShared
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Speed
@@ -69,7 +69,7 @@ fun ToolsHubDialog(
     onOpenEvChargerMap: () -> Unit,
     onOpenEcoWrapped: () -> Unit,
     onOpenTripSplitPromptPay: () -> Unit,
-    onOpenTripCalculator: () -> Unit,
+    onOpenThaiFuelPrices: () -> Unit,
     onOpenGlovebox: () -> Unit,
     onOpenFuelHistoryMap: () -> Unit,
     onOpenVehicleCompare: () -> Unit,
@@ -96,8 +96,8 @@ fun ToolsHubDialog(
     val aiFinanceTools = listOf(
         GlassToolTile(Icons.Filled.AutoAwesome, if (isTh) "ผู้ช่วย AI รถ" else "Ask Car AI", if (isTh) "วิเคราะห์ & พยากรณ์" else "Insights & 12M", primaryAccent) { launch(onOpenAskCarAi) },
         GlassToolTile(Icons.Filled.Description, if (isTh) "เบิกค่าเดินทาง" else "Claim & Tax", if (isTh) "VAT 7% & กม." else "VAT & Mileage", primaryAccent) { launch(onOpenExpenseClaim) },
-        GlassToolTile(Icons.Filled.QrCode2, if (isTh) "หารทริป QR" else "Split Trip QR", if (isTh) "พร้อมเพย์สแกน" else "PromptPay QR", primaryAccent) { launch(onOpenTripSplitPromptPay) },
-        GlassToolTile(Icons.Filled.Calculate, if (isTh) "คำนวณค่าทริป" else "Trip Cost", if (isTh) "ค่าน้ำมันล่วงหน้า" else "Estimate Cost", slateAccent) { launch(onOpenTripCalculator) }
+        GlassToolTile(Icons.Filled.QrCode2, if (isTh) "คำนวณ & หารทริป" else "Trip & Split QR", if (isTh) "คำนวณ + พร้อมเพย์" else "Estimate & QR", primaryAccent) { launch(onOpenTripSplitPromptPay) },
+        GlassToolTile(Icons.Filled.LocalGasStation, if (isTh) "ราคาน้ำมันวันนี้" else "Fuel Prices", if (isTh) "อัปเดตพรุ่งนี้ขึ้น/ลง" else "Live Thai Board", slateAccent) { launch(onOpenThaiFuelPrices) }
     )
 
     val ownerTools = listOf(

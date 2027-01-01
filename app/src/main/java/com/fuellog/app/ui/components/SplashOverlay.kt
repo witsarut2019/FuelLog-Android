@@ -61,65 +61,65 @@ fun SplashOverlay(
     val overlayScale = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
-        // Phase 1: Draw geometric fuel droplet outline + subtle scale pop
+        // Phase 1: Snappy geometric fuel droplet outline + scale pop
         launch {
             emblemScale.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessLow
+                    stiffness = Spring.StiffnessMedium
                 )
             )
         }
         launch {
             dropletDraw.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
             )
         }
         launch {
             loadingBarProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1220, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 580, easing = FastOutSlowInEasing)
             )
         }
 
         // Phase 2: Inner gauge arc & spring-loaded needle sweep to 1:30 (-45 deg)
-        delay(260)
+        delay(120)
         launch {
             arcProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
             )
         }
         launch {
-            needleAlpha.animateTo(1f, tween(durationMillis = 200))
+            needleAlpha.animateTo(1f, tween(durationMillis = 120))
         }
         launch {
             needleAngle.animateTo(
                 targetValue = -45f,
                 animationSpec = spring(
-                    dampingRatio = 0.58f,
-                    stiffness = 190f
+                    dampingRatio = 0.62f,
+                    stiffness = 280f
                 )
             )
         }
 
         // Phase 3: Wordmark & tagline glide in
-        delay(180)
+        delay(90)
         launch {
-            textAlpha.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
+            textAlpha.animateTo(1f, tween(durationMillis = 200, easing = FastOutSlowInEasing))
         }
         launch {
-            textTranslateY.animateTo(0f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+            textTranslateY.animateTo(0f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
         }
 
-        // Hold briefly so the completed mark breathes cleanly, then dissolve into Dashboard
-        delay(860)
+        // Brief hold, then dissolve rapidly into Dashboard (~0.65s total)
+        delay(280)
         launch {
-            overlayScale.animateTo(1.05f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+            overlayScale.animateTo(1.04f, tween(durationMillis = 180, easing = FastOutSlowInEasing))
         }
-        overlayAlpha.animateTo(0f, tween(durationMillis = 280, easing = FastOutSlowInEasing))
+        overlayAlpha.animateTo(0f, tween(durationMillis = 180, easing = FastOutSlowInEasing))
         onFinished()
     }
 

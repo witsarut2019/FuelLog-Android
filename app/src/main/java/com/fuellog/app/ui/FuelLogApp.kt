@@ -133,7 +133,6 @@ fun FuelLogApp(
     var editingVehicle by remember { mutableStateOf<Vehicle?>(null) }
 
     var showThaiFuelPricesDialog by remember { mutableStateOf(false) }
-    var showTripCalculatorDialog by remember { mutableStateOf(false) }
     var showGloveboxDialog by remember { mutableStateOf(false) }
     var showFuelHistoryMapDialog by remember { mutableStateOf(false) }
     var showCarModeDialog by remember { mutableStateOf(false) }
@@ -415,7 +414,34 @@ fun FuelLogApp(
     }
 
     var isAppUnlocked by remember { mutableStateOf(false) }
+    var backgroundedAtMillis by remember { mutableStateOf(0L) }
     var showSplashLaunch by remember { mutableStateOf(true) }
+
+    // Auto-relock App Lock if the user leaves the app in the background for >= 2 minutes
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, state.appLockEnabled) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    if (state.appLockEnabled && isAppUnlocked) {
+                        backgroundedAtMillis = System.currentTimeMillis()
+                    }
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    if (state.appLockEnabled && isAppUnlocked && backgroundedAtMillis > 0L) {
+                        val elapsed = System.currentTimeMillis() - backgroundedAtMillis
+                        if (elapsed >= 120_000L) {
+                            isAppUnlocked = false
+                        }
+                        backgroundedAtMillis = 0L
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Protect sensitive documents & financial data in Recent Apps when App Lock is enabled
     androidx.compose.runtime.LaunchedEffect(state.appLockEnabled) {
@@ -699,7 +725,7 @@ fun FuelLogApp(
                             onOpenEcoWrapped = { showEcoWrappedDialog = true },
                             onOpenTripSplitPromptPay = { showTripSplitQrDialog = true },
                             onOpenToolsHub = { showToolsHubDialog = true },
-                            onOpenTripCalculator = { showTripCalculatorDialog = true },
+                            onOpenTripCalculator = { showTripSplitQrDialog = true },
                             onOpenGlovebox = { showGloveboxDialog = true },
                             onOpenFuelHistoryMap = { showFuelHistoryMapDialog = true },
                             onOpenVehicleCompare = {
@@ -999,15 +1025,6 @@ fun FuelLogApp(
                 )
             }
 
-            if (showTripCalculatorDialog) {
-                com.fuellog.app.ui.components.TripCalculatorDialog(
-                    defaultKmPerUnit = state.summary.avgKmPerLiter,
-                    defaultPricePerUnit = state.summary.avgPricePerLiter,
-                    isEvVehicle = state.activeVehicle?.fuelType?.isElectric == true,
-                    onDismiss = { showTripCalculatorDialog = false }
-                )
-            }
-
             if (showGloveboxDialog && state.activeVehicle != null) {
                 com.fuellog.app.ui.components.GloveboxDialog(
                     vehicleId = state.activeVehicle!!.id,
@@ -1147,6 +1164,9 @@ fun FuelLogApp(
                     fuelEntries = state.allComputedFuelLogs.map { it.entry },
                     expenses = state.allExpenses,
                     savedPromptPayId = promptPayId,
+                    defaultKmPerUnit = state.summary.avgKmPerLiter,
+                    defaultPricePerUnit = state.summary.avgPricePerLiter,
+                    isEvVehicle = state.activeVehicle?.fuelType?.isElectric == true,
                     onSavePromptPayId = viewModel::setPromptPayId,
                     onDismiss = { showTripSplitQrDialog = false }
                 )
@@ -1162,7 +1182,7 @@ fun FuelLogApp(
                     onOpenEvChargerMap = { showEvChargerMapDialog = true },
                     onOpenEcoWrapped = { showEcoWrappedDialog = true },
                     onOpenTripSplitPromptPay = { showTripSplitQrDialog = true },
-                    onOpenTripCalculator = { showTripCalculatorDialog = true },
+                    onOpenThaiFuelPrices = { showThaiFuelPricesDialog = true },
                     onOpenGlovebox = { showGloveboxDialog = true },
                     onOpenFuelHistoryMap = { showFuelHistoryMapDialog = true },
                     onOpenVehicleCompare = {
