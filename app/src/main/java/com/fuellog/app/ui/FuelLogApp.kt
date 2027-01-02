@@ -703,6 +703,7 @@ fun FuelLogApp(
                             fuelLogs = state.computedFuelLogs,
                             expenses = state.expenses,
                             urgentReminderCount = state.urgentReminderCount,
+                            fuelPriceBoard = liveFuelPriceBoard,
                             onSelectPeriodMode = viewModel::setPeriodMode,
                             onSelectPeriodYear = viewModel::setPeriodYear,
                             onSelectPeriodMonth = viewModel::setPeriodMonth,

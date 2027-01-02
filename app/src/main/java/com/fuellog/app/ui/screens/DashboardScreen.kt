@@ -87,6 +87,7 @@ fun DashboardScreen(
     fuelLogs: List<ComputedFuelLog>,
     expenses: List<ExpenseEntry>,
     urgentReminderCount: Int,
+    fuelPriceBoard: com.fuellog.app.domain.ThaiFuelPriceBoard? = null,
     onSelectPeriodMode: (PeriodMode) -> Unit,
     onSelectPeriodYear: (Int) -> Unit,
     onSelectPeriodMonth: (Int) -> Unit,
@@ -306,6 +307,25 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
+
+        // 1b. Enterprise Glass Story Carousel (5 live vehicle insight rings + full-screen Story Viewer)
+        item {
+            com.fuellog.app.ui.components.DashboardStoryCarousel(
+                vehicle = activeVehicle,
+                summary = summary,
+                fuelLogs = fuelLogs,
+                expenses = expenses,
+                urgentReminderCount = urgentReminderCount,
+                monthlyBudgetThb = monthlyBudgetThb,
+                currentMonthSpend = currentMonthSpend,
+                fuelPriceBoard = fuelPriceBoard,
+                onOpenExpensesTab = onOpenExpensesTab,
+                onOpenEcoWrapped = onOpenEcoWrapped,
+                onOpenThaiFuelPrices = onOpenThaiFuelPrices,
+                onOpenRemindersTab = onOpenRemindersTab,
+                onOpenAskCarAi = onOpenAskCarAi
+            )
         }
 
         // 2. Minimal Capsule Period Filter with Year & Month Dropdown
