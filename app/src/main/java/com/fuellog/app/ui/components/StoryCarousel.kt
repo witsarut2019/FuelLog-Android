@@ -25,14 +25,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -484,6 +487,7 @@ private fun StoryCarouselViewerDialog(
                     modifier = Modifier
                         .fillMaxSize()
                         .statusBarsPadding()
+                        .navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -592,6 +596,7 @@ private fun StoryCarouselViewerDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
                                 .padding(vertical = 18.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -625,10 +630,11 @@ private fun StoryCarouselViewerDialog(
 
                             Text(
                                 text = activeSlide.headline,
-                                style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                                style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
-                                maxLines = 2
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
 
                             Spacer(Modifier.height(6.dp))
@@ -776,9 +782,15 @@ private fun StoryCarouselViewerDialog(
                             }
 
                             Text(
-                                text = if (isTh) "แตะซ้าย/ขวาเพื่อเปลี่ยนหน้า • กดค้างเพื่อหยุด" else "Tap left/right to navigate • Hold to pause",
+                                text = if (isTh) "แตะซ้าย/ขวา • กดค้างหยุด" else "Tap left/right • Hold to pause",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF94A3B8)
+                                color = Color(0xFF94A3B8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 4.dp)
                             )
 
                             Row(
